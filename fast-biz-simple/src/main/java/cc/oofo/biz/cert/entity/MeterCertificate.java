@@ -29,4 +29,7 @@ public class MeterCertificate extends BaseEntity<MeterCertificate> {
     /** 证书文件地址(老相对路径;物理文件搬运后改挂 sys_file) */
     private String certificateUrl;
 
+    /** 关联 sys_file.id(新上传走 sys_file;老数据为空,靠 certificateUrl) */
+    private String fileId;
+
 }

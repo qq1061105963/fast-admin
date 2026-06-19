@@ -65,4 +65,51 @@ async function deleteDelegate(id: string) {
   return requestClient.delete(`${BaseUrl}/${id}`);
 }
 
-export { deleteDelegate, getDelegateDetail, getDelegateItems, getDelegatePage };
+/** 受理(meterIds 为空=全部明细) */
+async function acceptDelegate(id: string, meterIds?: string[]) {
+  return requestClient.post(`${BaseUrl}/${id}/accept`, { meterIds });
+}
+
+/** 退回(释放器具) */
+async function refuseDelegate(id: string, reason?: string, meterIds?: string[]) {
+  return requestClient.post(`${BaseUrl}/${id}/refuse`, { meterIds, reason });
+}
+
+/** 收货核对 */
+async function receiveDelegate(id: string, meterIds?: string[]) {
+  return requestClient.post(`${BaseUrl}/${id}/receive`, { meterIds });
+}
+
+/** 派岗/外发 */
+async function assignDelegate(id: string) {
+  return requestClient.post(`${BaseUrl}/${id}/assign`);
+}
+
+/** 完检明细 */
+export interface CompleteItemInput {
+  meterId: string;
+  confmConclusion?: string;
+  caliRstText?: string;
+  certiNo?: string;
+  validDate?: string;
+  tester?: string;
+  checker?: string;
+  confmMan?: string;
+}
+
+/** 批量完检 */
+async function completeDelegate(id: string, items: CompleteItemInput[]) {
+  return requestClient.post(`${BaseUrl}/${id}/complete`, { items });
+}
+
+export {
+  acceptDelegate,
+  assignDelegate,
+  completeDelegate,
+  deleteDelegate,
+  getDelegateDetail,
+  getDelegateItems,
+  getDelegatePage,
+  receiveDelegate,
+  refuseDelegate,
+};

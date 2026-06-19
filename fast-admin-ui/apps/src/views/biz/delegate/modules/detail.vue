@@ -1,13 +1,35 @@
 <script lang="ts" setup>
-import type { BizDelegateApi } from '#/api/biz/delegate';
+import type {
+  BizDelegateApi,
+  CompleteItemInput,
+} from '#/api/biz/delegate';
 
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { Descriptions, DescriptionsItem, Table, Tag } from 'ant-design-vue';
+import {
+  Button,
+  DatePicker,
+  Descriptions,
+  DescriptionsItem,
+  Input,
+  message,
+  Modal as AModal,
+  Popconfirm,
+  Select,
+  Table,
+  Tag,
+} from 'ant-design-vue';
 
-import { getDelegateItems } from '#/api/biz/delegate';
+import {
+  acceptDelegate,
+  assignDelegate,
+  completeDelegate,
+  getDelegateItems,
+  receiveDelegate,
+  refuseDelegate,
+} from '#/api/biz/delegate';
 
 import {
   CONFM_OPTIONS,
@@ -16,13 +38,32 @@ import {
   RECEIVE_STATUS_OPTIONS,
 } from '../data';
 
+interface DrawerCtx {
+  onRefresh?: () => void;
+  record: BizDelegateApi.BizDelegate;
+}
+
 const data = ref<BizDelegateApi.BizDelegate>();
 const items = ref<BizDelegateApi.BizDelegateItem[]>([]);
 const loading = ref(false);
+const acting = ref(false);
+let onRefresh: (() => void) | undefined;
 
 const statusTag = computed(() =>
   ORDER_STATUS_OPTIONS.find((o) => o.value === data.value?.orderStatus),
 );
+// 可受理(初始态)/ 可完检(已受理或已派岗)
+const canAccept = computed(() =>
+  ['created', 'received', 'sent', undefined].includes(data.value?.orderStatus),
+);
+const canReceive = computed(() => data.value?.orderStatus === 'accepted');
+const canAssign = computed(() =>
+  ['accepted', 'received'].includes(data.value?.orderStatus ?? ''),
+);
+const canComplete = computed(() =>
+  ['accepted', 'assigned', 'received'].includes(data.value?.orderStatus ?? ''),
+);
+const canRefuse = computed(() => data.value?.orderStatus !== 'completed');
 
 function tagOf(opts: any[], v?: string) {
   return opts.find((o) => o.value === v);
@@ -36,24 +77,105 @@ const itemColumns = [
   { title: '收货', dataIndex: 'receiveStatus', key: 'receiveStatus', width: 80 },
   { title: '确认结论', dataIndex: 'confmConclusion', key: 'confmConclusion', width: 90 },
   { title: '证书编号', dataIndex: 'certiNo', key: 'certiNo', width: 160, ellipsis: true },
-  { title: '有效期', dataIndex: 'validDate', key: 'validDate', width: 160 },
+  { title: '有效期', dataIndex: 'validDate', key: 'validDate', width: 120 },
   { title: '检校结论原文', dataIndex: 'caliRstText', key: 'caliRstText', ellipsis: true },
 ];
+
+async function reload() {
+  if (!data.value?.id) return;
+  loading.value = true;
+  try {
+    items.value = (await getDelegateItems(data.value.id)) || [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function runAction(fn: () => Promise<any>, okMsg: string) {
+  if (!data.value?.id) return;
+  acting.value = true;
+  try {
+    await fn();
+    message.success(okMsg);
+    // 重新拉详情状态(简单起见用本地刷新 items + 通知父表刷新)
+    await reload();
+    onRefresh?.();
+    // 同步抽屉内主表状态(从父表 record 不可知新状态,直接关闭让用户重看)
+    drawerApi.close();
+  } catch {
+    /* 全局拦截已提示 */
+  } finally {
+    acting.value = false;
+  }
+}
+
+function onAccept() {
+  runAction(() => acceptDelegate(data.value!.id), '受理成功');
+}
+function onReceive() {
+  runAction(() => receiveDelegate(data.value!.id), '收货核对完成');
+}
+function onAssign() {
+  runAction(() => assignDelegate(data.value!.id), '已派岗');
+}
+function onRefuse() {
+  runAction(() => refuseDelegate(data.value!.id, '列表退回'), '已退回');
+}
+
+// ---------- 完检 Modal ----------
+const completeOpen = ref(false);
+const completeRows = reactive<CompleteItemInput[]>([]);
+const completeCols = [
+  { title: '器具ID', dataIndex: 'meterId', key: 'meterId', width: 220, ellipsis: true },
+  { title: '确认结论', dataIndex: 'confmConclusion', key: 'confmConclusion', width: 130 },
+  { title: '证书编号', dataIndex: 'certiNo', key: 'certiNo', width: 180 },
+  { title: '有效期', dataIndex: 'validDate', key: 'validDate', width: 160 },
+];
+
+function openComplete() {
+  completeRows.length = 0;
+  items.value
+    .filter((it) => it.detailStatus === 'accepted')
+    .forEach((it) =>
+      completeRows.push({
+        meterId: it.meterId!,
+        confmConclusion: 'qualified',
+        certiNo: it.certiNo,
+        validDate: it.validDate,
+      }),
+    );
+  if (completeRows.length === 0) {
+    message.warning('没有可完检的明细(需先受理)');
+    return;
+  }
+  completeOpen.value = true;
+}
+
+async function submitComplete() {
+  acting.value = true;
+  try {
+    await completeDelegate(data.value!.id, [...completeRows]);
+    message.success(`完检 ${completeRows.length} 条`);
+    completeOpen.value = false;
+    await reload();
+    onRefresh?.();
+    drawerApi.close();
+  } catch {
+    /* 全局拦截已提示 */
+  } finally {
+    acting.value = false;
+  }
+}
 
 const [Drawer, drawerApi] = useVbenDrawer({
   footer: false,
   async onOpenChange(isOpen) {
     if (!isOpen) return;
-    data.value = drawerApi.getData<BizDelegateApi.BizDelegate>();
+    const ctx = drawerApi.getData<DrawerCtx>();
+    data.value = ctx?.record;
+    onRefresh = ctx?.onRefresh;
     items.value = [];
-    if (data.value?.id) {
-      loading.value = true;
-      try {
-        items.value = (await getDelegateItems(data.value.id)) || [];
-      } finally {
-        loading.value = false;
-      }
-    }
+    await reload();
   },
 });
 </script>
@@ -78,13 +200,28 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <DescriptionsItem label="受理时间">{{ show(data.acceptTime) }}</DescriptionsItem>
       <DescriptionsItem label="派岗时间">{{ show(data.sendTime) }}</DescriptionsItem>
       <DescriptionsItem label="完成时间">{{ show(data.cpltTime) }}</DescriptionsItem>
-      <DescriptionsItem label="数据来源">{{ show(data.whereFrom) }}</DescriptionsItem>
       <DescriptionsItem label="检定部门">{{ show(data.depNumber) }}</DescriptionsItem>
+      <DescriptionsItem label="数据来源">{{ show(data.whereFrom) }}</DescriptionsItem>
       <DescriptionsItem label="退回原因" :span="2">{{ show(data.refuseReason) }}</DescriptionsItem>
       <DescriptionsItem label="备注" :span="2">{{ show(data.remarks) }}</DescriptionsItem>
     </Descriptions>
 
-    <div class="mb-2 mt-4 font-medium">器具明细({{ items.length }})</div>
+    <!-- 工作流操作 -->
+    <div class="my-3 flex flex-wrap gap-2">
+      <Popconfirm v-if="canAccept" title="受理该委托单全部明细?" @confirm="onAccept">
+        <Button type="primary" :loading="acting">受理</Button>
+      </Popconfirm>
+      <Button v-if="canReceive" :loading="acting" @click="onReceive">收货核对</Button>
+      <Button v-if="canAssign" :loading="acting" @click="onAssign">派岗</Button>
+      <Button v-if="canComplete" type="primary" :loading="acting" @click="openComplete">
+        完检
+      </Button>
+      <Popconfirm v-if="canRefuse" title="退回该委托单(释放器具)?" @confirm="onRefuse">
+        <Button danger :loading="acting">退回</Button>
+      </Popconfirm>
+    </div>
+
+    <div class="mb-2 mt-2 font-medium">器具明细({{ items.length }})</div>
     <Table
       :columns="itemColumns"
       :data-source="items"
@@ -92,7 +229,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       :pagination="false"
       row-key="id"
       size="small"
-      :scroll="{ y: 360 }"
+      :scroll="{ y: 320 }"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'detailStatus'">
@@ -127,5 +264,49 @@ const [Drawer, drawerApi] = useVbenDrawer({
         </template>
       </template>
     </Table>
+
+    <!-- 完检 Modal -->
+    <AModal
+      v-model:open="completeOpen"
+      title="完检"
+      width="760px"
+      :confirm-loading="acting"
+      ok-text="提交完检"
+      @ok="submitComplete"
+    >
+      <Table
+        :columns="completeCols"
+        :data-source="completeRows"
+        :pagination="false"
+        row-key="meterId"
+        size="small"
+        :scroll="{ y: 360 }"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'confmConclusion'">
+            <Select
+              v-model:value="record.confmConclusion"
+              :options="CONFM_OPTIONS"
+              size="small"
+              class="w-full"
+            />
+          </template>
+          <template v-else-if="column.key === 'certiNo'">
+            <Input v-model:value="record.certiNo" size="small" placeholder="证书编号" />
+          </template>
+          <template v-else-if="column.key === 'validDate'">
+            <DatePicker
+              v-model:value="record.validDate"
+              value-format="YYYY-MM-DD"
+              size="small"
+              class="w-full"
+            />
+          </template>
+          <template v-else>
+            {{ record[column.dataIndex] }}
+          </template>
+        </template>
+      </Table>
+    </AModal>
   </Drawer>
 </template>

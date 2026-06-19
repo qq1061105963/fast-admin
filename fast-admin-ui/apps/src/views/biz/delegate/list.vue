@@ -63,7 +63,7 @@ function onActionClick({
       break;
     }
     case 'detail': {
-      detailDrawerApi.setData(row).open();
+      detailDrawerApi.setData({ record: row, onRefresh: () => gridApi.query() }).open();
       break;
     }
   }

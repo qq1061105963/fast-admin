@@ -1,23 +1,34 @@
 package cc.oofo.biz.delegate.service;
 
+import java.util.Date;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import cc.oofo.biz.delegate.entity.Delegate;
 import cc.oofo.biz.delegate.entity.DelegateItem;
+import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.mapper.DelegateItemMapper;
+import cc.oofo.biz.meter.entity.Meter;
+import cc.oofo.biz.meter.mapper.MeterMapper;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 检定委托 Service
+ * 检定委托 Service(含 B6 完检流程状态机)
+ *
+ * <p>合并单表模型下,老 D↔J 镜像复制退化为单表状态流转:
+ * 受理(accepted)→ 收货核对(received)→ 派岗(assigned)→ 完检(completed)。
+ * 完检"三写一同步":① 写明细 ② 反写 biz_meter ③(老 D 侧明细已并表,省)④ ECQS/明德/包检道出站=E5 stub。
  *
  * @author jlqj 重构
  */
@@ -27,17 +38,26 @@ import lombok.RequiredArgsConstructor;
 public class DelegateService extends BaseService<Delegate> {
 
     private final DelegateItemMapper delegateItemMapper;
+    private final MeterMapper meterMapper;
+
+    /** 委托单状态(dict:delegate_status) */
+    private static final String S_ACCEPTED = "accepted";
+    private static final String S_ASSIGNED = "assigned";
+    private static final String S_COMPLETED = "completed";
+    private static final String S_RETURNED = "returned";
+    /** 明细状态(dict:delegate_detail_status) */
+    private static final String D_ACCEPTED = "accepted";
+    private static final String D_RETURNED = "returned";
+    private static final String D_COMPLETED = "completed";
+    /** 收货核对(dict:receive_status) */
+    private static final String R_RECEIVED = "received";
 
     public Page<Delegate> page(DelegateQuery query) {
         return page(query.getMPPage(), query.getQueryWrapper());
     }
 
     public Delegate detail(String id) {
-        Delegate entity = getById(id);
-        if (entity == null) {
-            throw new BizException("委托单不存在");
-        }
-        return entity;
+        return mustGet(id);
     }
 
     /** 按委托单查明细(器具明细列表) */
@@ -47,10 +67,158 @@ public class DelegateService extends BaseService<Delegate> {
     }
 
     public void del(String id) {
-        if (getById(id) == null) {
+        mustGet(id);
+        removeById(id);
+    }
+
+    // ==================== B6 完检流程 ====================
+
+    /**
+     * 受理:选中明细(或全部)→ detail_status=accepted,写检校开始日期;主表→accepted。
+     */
+    public void accept(String id, DelegateActionDto dto) {
+        Delegate d = mustGet(id);
+        UpdateWrapper<DelegateItem> uw = new UpdateWrapper<DelegateItem>()
+                .eq("delegate_id", id)
+                .set("detail_status", D_ACCEPTED)
+                .set("cali_start_date", new Date());
+        applyMeterFilter(uw, dto);
+        delegateItemMapper.update(null, uw);
+
+        d.setOrderStatus(S_ACCEPTED);
+        d.setAcceptTime(new Date());
+        updateById(d);
+    }
+
+    /**
+     * 退回:选中明细(或全部)→ detail_status=returned;释放器具占用(quote=0);主表→returned。
+     */
+    public void refuse(String id, DelegateActionDto dto) {
+        Delegate d = mustGet(id);
+        // 释放被占用器具
+        List<String> meterIds = resolveMeterIds(id, dto);
+        if (!CollectionUtils.isEmpty(meterIds)) {
+            meterMapper.update(null, new UpdateWrapper<Meter>()
+                    .in("id", meterIds).set("quote", 0));
+        }
+        UpdateWrapper<DelegateItem> uw = new UpdateWrapper<DelegateItem>()
+                .eq("delegate_id", id).set("detail_status", D_RETURNED);
+        applyMeterFilter(uw, dto);
+        delegateItemMapper.update(null, uw);
+
+        d.setOrderStatus(S_RETURNED);
+        d.setRefuseReason(dto == null ? null : dto.getReason());
+        updateById(d);
+    }
+
+    /**
+     * 收货核对:选中明细(或全部)→ receive_status=received,记核对人/时间。
+     */
+    public void receive(String id, DelegateActionDto dto) {
+        mustGet(id);
+        UpdateWrapper<DelegateItem> uw = new UpdateWrapper<DelegateItem>()
+                .eq("delegate_id", id)
+                .set("receive_status", R_RECEIVED)
+                // TODO 记核对人:待框架提供取当前登录用户工具(或 rbac 全量灌入后)再补 received_man
+                .set("received_time", new Date());
+        applyMeterFilter(uw, dto);
+        delegateItemMapper.update(null, uw);
+    }
+
+    /**
+     * 派岗/外发:主表→assigned,写派岗时间。
+     * TODO(E5):外发明德(MD)/包检道(BJD)出站同步,待客户确认 token 后实现,当前仅状态流转。
+     */
+    public void assign(String id) {
+        Delegate d = mustGet(id);
+        d.setOrderStatus(S_ASSIGNED);
+        d.setSendTime(new Date());
+        updateById(d);
+    }
+
+    /**
+     * 完检(批量):事务内逐器具 ① 写明细(detail_status=completed/结论/证书) ② 反写 biz_meter
+     * (last_veri_org_id/veri_org_id/certi_no/valid_date/confm_conclusion/quote=0);
+     * 全部完检后整单判定→ completed。防重复完检。
+     * <p>ECQS/明德/包检道出站同步(老 wherefrom=3)=E5,留 stub,不阻塞内部流转。
+     */
+    public void complete(String id, DelegateCompleteDto dto) {
+        Delegate d = mustGet(id);
+        if (dto == null || CollectionUtils.isEmpty(dto.getItems())) {
+            throw new BizException("完检明细不能为空");
+        }
+        Date now = new Date();
+        for (DelegateCompleteDto.CompleteItem it : dto.getItems()) {
+            if (it.getMeterId() == null) {
+                continue;
+            }
+            DelegateItem item = delegateItemMapper.selectOne(new QueryWrapper<DelegateItem>()
+                    .eq("delegate_id", id).eq("meter_id", it.getMeterId()).last("limit 1"));
+            if (item == null) {
+                throw new BizException("委托单不含该器具,无法完检:" + it.getMeterId());
+            }
+            if (D_COMPLETED.equals(item.getDetailStatus())) {
+                throw new BizException("该器具已完检,请勿重复操作:" + it.getMeterId());
+            }
+            // ① 写明细
+            delegateItemMapper.update(null, new UpdateWrapper<DelegateItem>()
+                    .eq("delegate_id", id).eq("meter_id", it.getMeterId())
+                    .set("detail_status", D_COMPLETED)
+                    .set("cali_cplt_date", it.getCaliCpltDate() == null ? now : it.getCaliCpltDate())
+                    .set("valid_date", it.getValidDate())
+                    .set("certi_no", it.getCertiNo())
+                    .set("confm_conclusion", it.getConfmConclusion())
+                    .set("cali_rst_text", it.getCaliRstText())
+                    .set("tester", it.getTester())
+                    .set("checker", it.getChecker())
+                    .set("confm_man", it.getConfmMan()));
+            // ② 反写 biz_meter
+            Meter meter = meterMapper.selectById(it.getMeterId());
+            if (meter != null) {
+                meter.setLastVeriOrgId(meter.getVeriOrgId());
+                meter.setVeriOrgId(d.getVeriOrgId());
+                meter.setCertiNo(it.getCertiNo());
+                meter.setValidDate(it.getValidDate());
+                meter.setConfmConclusion(it.getConfmConclusion());
+                meter.setQuote(false);
+                meterMapper.updateById(meter);
+            }
+        }
+        // 整单完检判定:无剩余 accepted 明细 → 主表 completed
+        Long remaining = delegateItemMapper.selectCount(new QueryWrapper<DelegateItem>()
+                .eq("delegate_id", id).eq("detail_status", D_ACCEPTED));
+        if (remaining != null && remaining == 0L) {
+            d.setOrderStatus(S_COMPLETED);
+            d.setCpltTime(now);
+            updateById(d);
+        }
+    }
+
+    // ==================== 私有工具 ====================
+
+    private Delegate mustGet(String id) {
+        Delegate d = getById(id);
+        if (d == null) {
             throw new BizException("委托单不存在");
         }
-        removeById(id);
+        return d;
+    }
+
+    /** 把 meterIds 过滤条件应用到明细更新 wrapper(为空则作用于全单明细) */
+    private void applyMeterFilter(UpdateWrapper<DelegateItem> uw, DelegateActionDto dto) {
+        if (dto != null && !CollectionUtils.isEmpty(dto.getMeterIds())) {
+            uw.in("meter_id", dto.getMeterIds());
+        }
+    }
+
+    /** 解析受影响器具ID:dto 指定则用之,否则取该单全部明细的 meter_id */
+    private List<String> resolveMeterIds(String id, DelegateActionDto dto) {
+        if (dto != null && !CollectionUtils.isEmpty(dto.getMeterIds())) {
+            return dto.getMeterIds();
+        }
+        return delegateItemMapper.selectObjs(new QueryWrapper<DelegateItem>()
+                .select("meter_id").eq("delegate_id", id))
+                .stream().filter(o -> o != null).map(Object::toString).toList();
     }
 
 }

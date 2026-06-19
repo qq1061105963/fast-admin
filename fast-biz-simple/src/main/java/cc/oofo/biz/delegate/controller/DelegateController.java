@@ -5,11 +5,15 @@ import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import cc.oofo.biz.delegate.entity.Delegate;
 import cc.oofo.biz.delegate.entity.DelegateItem;
+import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.service.DelegateService;
 import cc.oofo.framework.web.response.Ps;
@@ -49,6 +53,43 @@ public class DelegateController {
     @DeleteMapping(path = "/{id}")
     public Rs<Void> del(@PathVariable String id) {
         delegateService.del(id);
+        return Rs.ok();
+    }
+
+    // ==================== B6 完检流程 ====================
+
+    /** 受理(全部/选中明细) */
+    @PostMapping(path = "/{id}/accept")
+    public Rs<Void> accept(@PathVariable String id, @RequestBody(required = false) DelegateActionDto dto) {
+        delegateService.accept(id, dto);
+        return Rs.ok();
+    }
+
+    /** 退回(全部/选中明细,释放器具) */
+    @PostMapping(path = "/{id}/refuse")
+    public Rs<Void> refuse(@PathVariable String id, @RequestBody(required = false) DelegateActionDto dto) {
+        delegateService.refuse(id, dto);
+        return Rs.ok();
+    }
+
+    /** 收货核对(全部/选中明细) */
+    @PostMapping(path = "/{id}/receive")
+    public Rs<Void> receive(@PathVariable String id, @RequestBody(required = false) DelegateActionDto dto) {
+        delegateService.receive(id, dto);
+        return Rs.ok();
+    }
+
+    /** 派岗/外发(外部同步=E5 stub) */
+    @PostMapping(path = "/{id}/assign")
+    public Rs<Void> assign(@PathVariable String id) {
+        delegateService.assign(id);
+        return Rs.ok();
+    }
+
+    /** 完检(批量:写明细+反写器具+整单判定) */
+    @PostMapping(path = "/{id}/complete")
+    public Rs<Void> complete(@PathVariable String id, @RequestBody DelegateCompleteDto dto) {
+        delegateService.complete(id, dto);
         return Rs.ok();
     }
 
