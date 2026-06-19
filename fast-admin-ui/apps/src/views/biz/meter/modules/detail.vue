@@ -1,0 +1,117 @@
+<script lang="ts" setup>
+import type { BizMeterApi } from '#/api/biz/meter';
+
+import { computed, ref } from 'vue';
+
+import { useVbenDrawer } from '@vben/common-ui';
+
+import { Descriptions, DescriptionsItem, Tag } from 'ant-design-vue';
+
+import { listDictDataByType } from '#/api/system/dict';
+
+import { STRG_FLAG_OPTIONS, TRANS_STATUS_OPTIONS } from '../data';
+
+const data = ref<BizMeterApi.BizMeter>();
+// 各分类字典 value->label 缓存
+const dictMaps = ref<Record<string, Record<string, string>>>({});
+
+const DICTS = [
+  'meter_category',
+  'meter_class',
+  'abc_manage_code',
+  'meter_major',
+  'meter_usage',
+  'trace_method',
+  'verify_conclusion',
+];
+
+function dictLabel(type: string, v?: string) {
+  if (!v) return '-';
+  return dictMaps.value[type]?.[v] ?? v;
+}
+
+const transTag = computed(() =>
+  TRANS_STATUS_OPTIONS.find((o) => o.value === data.value?.transStatus),
+);
+const strgTag = computed(() =>
+  STRG_FLAG_OPTIONS.find((o) => o.value === data.value?.strgFlag),
+);
+
+function show(v: any) {
+  return v === null || v === undefined || v === '' ? '-' : v;
+}
+
+const [Drawer, drawerApi] = useVbenDrawer({
+  footer: false,
+  async onOpenChange(isOpen) {
+    if (!isOpen) return;
+    data.value = drawerApi.getData<BizMeterApi.BizMeter>();
+    if (Object.keys(dictMaps.value).length === 0) {
+      await Promise.all(
+        DICTS.map(async (t) => {
+          try {
+            const list = await listDictDataByType(t);
+            dictMaps.value[t] = Object.fromEntries(
+              (list || []).map((d: any) => [d.dictValue, d.dictLabel]),
+            );
+          } catch {
+            dictMaps.value[t] = {};
+          }
+        }),
+      );
+    }
+  },
+});
+</script>
+
+<template>
+  <Drawer title="器具详情" class="w-[780px]">
+    <Descriptions
+      v-if="data"
+      :column="2"
+      bordered
+      size="small"
+      :label-style="{ width: '110px' }"
+    >
+      <DescriptionsItem label="器具名称" :span="2">
+        {{ show(data.name) }}
+      </DescriptionsItem>
+      <DescriptionsItem label="器具编码">{{ show(data.metCode) }}</DescriptionsItem>
+      <DescriptionsItem label="设备编号">{{ show(data.devCode) }}</DescriptionsItem>
+      <DescriptionsItem label="出厂编号">{{ show(data.facCode) }}</DescriptionsItem>
+      <DescriptionsItem label="型号">{{ show(data.model) }}</DescriptionsItem>
+      <DescriptionsItem label="测量范围">{{ show(data.meaRange) }}</DescriptionsItem>
+      <DescriptionsItem label="准确度">{{ show(data.accuracy) }}</DescriptionsItem>
+      <DescriptionsItem label="生产单位" :span="2">{{ show(data.facName) }}</DescriptionsItem>
+
+      <DescriptionsItem label="器具项别">{{ dictLabel('meter_category', data.categoryCode) }}</DescriptionsItem>
+      <DescriptionsItem label="器具种别">{{ dictLabel('meter_class', data.classCode) }}</DescriptionsItem>
+      <DescriptionsItem label="ABC管理码">{{ dictLabel('abc_manage_code', data.abcCode) }}</DescriptionsItem>
+      <DescriptionsItem label="器具专业">{{ dictLabel('meter_major', data.profCode) }}</DescriptionsItem>
+      <DescriptionsItem label="器具用途">{{ dictLabel('meter_usage', data.usageCode) }}</DescriptionsItem>
+      <DescriptionsItem label="溯源方式">{{ dictLabel('trace_method', data.tracedWay) }}</DescriptionsItem>
+
+      <DescriptionsItem label="流转状态">
+        <Tag v-if="transTag" :color="transTag.color">{{ transTag.label }}</Tag>
+        <span v-else>{{ show(data.transStatus) }}</span>
+      </DescriptionsItem>
+      <DescriptionsItem label="强检判定">
+        <Tag v-if="strgTag" :color="strgTag.color">{{ strgTag.label }}</Tag>
+        <span v-else>{{ show(data.strgFlag) }}</span>
+      </DescriptionsItem>
+      <DescriptionsItem label="是否强检器具">{{ data.isCompulsoryMeter ? '是' : '否' }}</DescriptionsItem>
+      <DescriptionsItem label="被委托引用">{{ data.quote ? '是' : '否' }}</DescriptionsItem>
+      <DescriptionsItem label="确认结论">{{ dictLabel('verify_conclusion', data.confmConclusion) }}</DescriptionsItem>
+      <DescriptionsItem label="检定周期(月)">{{ show(data.veriMonths) }}</DescriptionsItem>
+      <DescriptionsItem label="有效期">{{ show(data.validDate) }}</DescriptionsItem>
+      <DescriptionsItem label="证书编号">{{ show(data.certiNo) }}</DescriptionsItem>
+
+      <DescriptionsItem label="持有人">{{ show(data.owner) }}</DescriptionsItem>
+      <DescriptionsItem label="持有人电话">{{ show(data.ownerPhone) }}</DescriptionsItem>
+      <DescriptionsItem label="管理部门">{{ show(data.manageDept) }}</DescriptionsItem>
+      <DescriptionsItem label="使用部门">{{ show(data.useDept) }}</DescriptionsItem>
+      <DescriptionsItem label="数据来源">{{ show(data.whereFrom) }}</DescriptionsItem>
+      <DescriptionsItem label="创建时间">{{ show(data.createdAt) }}</DescriptionsItem>
+    </Descriptions>
+  </Drawer>
+</template>

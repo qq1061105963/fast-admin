@@ -65,6 +65,15 @@ public class Org extends BaseEntity<Org> {
     /** 单位邮箱 */
     private String orgEmail;
 
+    /** 收款单位(检定机构收费信息) */
+    private String payeeOrg;
+
+    /** 开户银行 */
+    private String bankName;
+
+    /** 银行账号 */
+    private String bankAccount;
+
     /** 经度 */
     private BigDecimal longitude;
 

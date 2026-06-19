@@ -1,5 +1,6 @@
 package cc.oofo.biz.org.service;
 
+import java.util.Date;
 import java.util.List;
 
 import org.springframework.beans.BeanUtils;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import cc.oofo.biz.org.entity.Org;
+import cc.oofo.biz.org.entity.dto.OrgAuditDto;
 import cc.oofo.biz.org.entity.dto.OrgSaveDto;
 import cc.oofo.biz.org.entity.query.OrgQuery;
 import cc.oofo.framework.core.service.BaseService;
@@ -54,6 +56,25 @@ public class OrgService extends BaseService<Org> {
             throw new BizException("机构不存在");
         }
         removeById(id);
+    }
+
+    /**
+     * 注册审核(单步:通过 approved / 驳回 rejected)。
+     * 老的编码中心备案 / 检道回执属外部对接,随 E5 后补。
+     */
+    public void audit(OrgAuditDto dto) {
+        Org org = getById(dto.getId());
+        if (org == null) {
+            throw new BizException("机构不存在");
+        }
+        String status = dto.getAuditStatus();
+        if (!"approved".equals(status) && !"rejected".equals(status)) {
+            throw new BizException("审核结果非法(仅 approved/rejected)");
+        }
+        org.setAuditStatus(status);
+        org.setAuditDate(new Date());
+        org.setAuditPerson(dto.getAuditPerson());
+        updateById(org);
     }
 
 }

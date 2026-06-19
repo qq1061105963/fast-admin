@@ -1,0 +1,76 @@
+package cc.oofo.biz.delegate.entity;
+
+import java.util.Date;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+
+import cc.oofo.framework.core.entity.BaseEntity;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+/**
+ * 检定委托主表(由老 t_jdelegatemaster ⊕ t_delegatemaster 合并迁移而来)
+ *
+ * @author jlqj 重构
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@TableName("biz_delegate")
+public class Delegate extends BaseEntity<Delegate> {
+
+    /** 检定机构单号 */
+    private String orderNo;
+
+    /** 使用单位侧单号(ECQS回执) */
+    private String dOrderNo;
+
+    /** 委托单位(→biz_org) */
+    private String clientOrgId;
+
+    /** 检定单位(→biz_org) */
+    private String veriOrgId;
+
+    /** 付款单位(→biz_org) */
+    private String paymentOrgId;
+
+    /** 委托单状态(dict:delegate_status) */
+    private String orderStatus;
+
+    /** 送检方式(1送检2邮寄3现场) */
+    private String inspeLocation;
+
+    /** 送检日期 */
+    private Date inspeDate;
+
+    /** 受理时间 */
+    private Date acceptTime;
+
+    /** 派岗时间 */
+    private Date sendTime;
+
+    /** 完成时间 */
+    private Date cpltTime;
+
+    /** 数据来源 */
+    private String whereFrom;
+
+    /** 检定部门 */
+    private String depNumber;
+
+    /** 委托类型 */
+    private String orderType;
+
+    /** 检定类型 */
+    private String checkType;
+
+    /** 备注 */
+    private String remarks;
+
+    /** 退回原因 */
+    private String refuseReason;
+
+}

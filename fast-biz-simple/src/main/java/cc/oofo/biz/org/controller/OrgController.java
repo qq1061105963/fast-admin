@@ -11,12 +11,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-
 import cc.oofo.biz.org.entity.Org;
+import cc.oofo.biz.org.entity.dto.OrgAuditDto;
 import cc.oofo.biz.org.entity.dto.OrgSaveDto;
 import cc.oofo.biz.org.entity.query.OrgQuery;
 import cc.oofo.biz.org.service.OrgService;
+import cc.oofo.framework.web.response.Ps;
 import cc.oofo.framework.web.response.Rs;
 import lombok.RequiredArgsConstructor;
 
@@ -32,10 +32,10 @@ public class OrgController {
 
     private final OrgService orgService;
 
-    /** 分页查询 */
+    /** 分页查询(返回 {items,total},对接 vxe-table) */
     @GetMapping
-    public Rs<Page<Org>> page(OrgQuery query) {
-        return Rs.ok(orgService.page(query));
+    public Ps<Org> page(OrgQuery query) {
+        return Ps.ok(orgService.page(query));
     }
 
     /** 列表(可按 pid 取子级,用于树) */
@@ -59,6 +59,16 @@ public class OrgController {
     @DeleteMapping(path = "/{id}")
     public Rs<Void> del(@PathVariable String id) {
         orgService.del(id);
+        return Rs.ok();
+    }
+
+    /**
+     * 注册审核(单步:通过/驳回)。待审列表用 page?auditStatus=pending 查询。
+     * 老编码中心备案/检道回执属外部对接,随 E5 后补。
+     */
+    @PostMapping(path = "/audit")
+    public Rs<Void> audit(@RequestBody OrgAuditDto dto) {
+        orgService.audit(dto);
         return Rs.ok();
     }
 
