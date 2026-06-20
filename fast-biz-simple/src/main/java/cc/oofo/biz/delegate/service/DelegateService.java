@@ -39,6 +39,7 @@ public class DelegateService extends BaseService<Delegate> {
 
     private final DelegateItemMapper delegateItemMapper;
     private final MeterMapper meterMapper;
+    private final cc.oofo.biz.ecqs.EcqsSyncService ecqsSyncService;
 
     /** 委托单状态(dict:delegate_status) */
     private static final String S_ACCEPTED = "accepted";
@@ -140,7 +141,8 @@ public class DelegateService extends BaseService<Delegate> {
      * 完检(批量):事务内逐器具 ① 写明细(detail_status=completed/结论/证书) ② 反写 biz_meter
      * (last_veri_org_id/veri_org_id/certi_no/valid_date/confm_conclusion/quote=0);
      * 全部完检后整单判定→ completed。防重复完检。
-     * <p>ECQS/明德/包检道出站同步(老 wherefrom=3)=E5,留 stub,不阻塞内部流转。
+     * <p>④ E-CQS 出站完检上报(老 wherefrom=3)=E5,本地落库后调 EcqsSyncService 钩子;
+     * 默认禁用(jlqj.ecqs.enabled=false)为 no-op,不阻塞内部流转(见 doc06)。
      */
     public void complete(String id, DelegateCompleteDto dto) {
         Delegate d = mustGet(id);
@@ -192,6 +194,9 @@ public class DelegateService extends BaseService<Delegate> {
             d.setCpltTime(now);
             updateById(d);
         }
+        // ④ E-CQS 出站完检上报(默认禁用为 no-op;启用后按 where_from 触发口径上报)
+        ecqsSyncService.reportCompletion(d,
+                dto.getItems().stream().map(DelegateCompleteDto.CompleteItem::getMeterId).toList());
     }
 
     // ==================== 私有工具 ====================
