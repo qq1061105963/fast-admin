@@ -70,7 +70,7 @@ async function reload() {
   }
 }
 
-async function onAudit(result: 'approved' | 'rejected') {
+async function onAudit(result: 'passed' | 'rejected_or_cancelled') {
   if (!data.value?.id) return;
   acting.value = true;
   try {
@@ -79,7 +79,7 @@ async function onAudit(result: 'approved' | 'rejected') {
       auditStatus: result,
       opinion: opinion.value || undefined,
     });
-    message.success(result === 'approved' ? '审核通过' : '已驳回');
+    message.success(result === 'passed' ? '审核通过' : '已驳回');
     onRefresh?.();
     drawerApi.close();
   } catch {
@@ -150,10 +150,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
         allow-clear
       />
       <div class="flex gap-2">
-        <Popconfirm title="确认通过该申请?" @confirm="onAudit('approved')">
+        <Popconfirm title="确认通过该申请?" @confirm="onAudit('passed')">
           <Button type="primary" :loading="acting">通过</Button>
         </Popconfirm>
-        <Popconfirm title="确认驳回该申请?" @confirm="onAudit('rejected')">
+        <Popconfirm
+          title="确认驳回该申请?"
+          @confirm="onAudit('rejected_or_cancelled')"
+        >
           <Button danger :loading="acting">驳回</Button>
         </Popconfirm>
       </div>

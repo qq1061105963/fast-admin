@@ -13,7 +13,7 @@ public class ApplyAuditDto {
     /** 申请单ID */
     private String id;
 
-    /** 审核结果(dict:apply_audit_status):approved 通过 / rejected 驳回 */
+    /** 审核结果(dict:apply_audit_status):passed 审核通过 / rejected_or_cancelled 撤销·未通过 */
     private String auditStatus;
 
     /** 机构受理人 */

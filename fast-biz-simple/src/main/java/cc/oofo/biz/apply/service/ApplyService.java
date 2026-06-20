@@ -63,9 +63,10 @@ public class ApplyService extends BaseService<Apply> {
         if (apply == null) {
             throw new BizException("申请单不存在");
         }
+        // 对齐 apply_audit_status 字典:passed 审核通过 / rejected_or_cancelled 撤销·未通过
         String status = dto.getAuditStatus();
-        if (!"approved".equals(status) && !"rejected".equals(status)) {
-            throw new BizException("审核结果非法(仅 approved/rejected)");
+        if (!"passed".equals(status) && !"rejected_or_cancelled".equals(status)) {
+            throw new BizException("审核结果非法(仅 passed/rejected_or_cancelled)");
         }
         apply.setAuditStatus(status);
         apply.setInstitPeo(dto.getInstitPeo());
