@@ -36,6 +36,20 @@ public class DataScopeResolver {
         // 2) 用户所属机构
         String orgId = firstStr(jdbc.queryForList(
                 "SELECT org_id FROM sys_user WHERE id = ?", String.class, userId));
+
+        // 4) 本辖区:取用户机构 area_code,去尾零作前缀(150200→1502 覆盖全市;150204→本区)
+        if (scope == DataScopeContext.AREA) {
+            String prefix = null;
+            if (orgId != null && !orgId.isEmpty()) {
+                String area = firstStr(jdbc.queryForList(
+                        "SELECT area_code FROM biz_org WHERE id = ?", String.class, orgId));
+                if (area != null && !area.isBlank()) {
+                    prefix = area.replaceAll("0+$", "");
+                }
+            }
+            return new DataScopeContext(DataScopeContext.AREA, null, prefix);
+        }
+
         Set<String> ids = new HashSet<>();
         if (orgId != null && !orgId.isEmpty()) {
             ids.add(orgId);

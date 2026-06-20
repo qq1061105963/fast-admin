@@ -7,6 +7,7 @@ export const DATA_SCOPE_OPTIONS = [
   { color: 'default', label: '全部数据', value: 1 },
   { color: 'processing', label: '本机构及下级', value: 2 },
   { color: 'warning', label: '本机构', value: 3 },
+  { color: 'cyan', label: '本辖区(行政区划)', value: 4 },
 ];
 
 export function useFormSchema(): VbenFormSchema[] {

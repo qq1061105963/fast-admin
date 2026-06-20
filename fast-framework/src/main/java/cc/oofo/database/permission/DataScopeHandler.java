@@ -41,13 +41,22 @@ public class DataScopeHandler implements DataPermissionHandler {
         if (column == null) {
             return where;
         }
-        Set<String> orgIds = ctx.getOrgIds();
-        // 空集 → 用不可能命中的哨兵,使该用户看不到任何机构数据
-        String inList = (orgIds == null || orgIds.isEmpty())
-                ? "'__none__'"
-                : orgIds.stream().map(id -> "'" + id.replace("'", "") + "'").collect(Collectors.joining(","));
+        String inClause;
+        if (ctx.getScopeType() == DataScopeContext.AREA) {
+            // 本辖区:按 biz_org.area_code 前缀子查询(biz_meter 等无 area_code,经 org_id 关联)
+            String prefix = ctx.getAreaPrefix();
+            inClause = (prefix == null || prefix.isEmpty())
+                    ? "'__none__'"
+                    : "SELECT id FROM biz_org WHERE area_code LIKE '" + prefix.replace("'", "") + "%'";
+        } else {
+            // 机构树(2/3):机构ID 字面列表;空集 → 哨兵看不到任何数据
+            Set<String> orgIds = ctx.getOrgIds();
+            inClause = (orgIds == null || orgIds.isEmpty())
+                    ? "'__none__'"
+                    : orgIds.stream().map(id -> "'" + id.replace("'", "") + "'").collect(Collectors.joining(","));
+        }
         try {
-            Expression scope = CCJSqlParserUtil.parseCondExpression(column + " IN (" + inList + ")");
+            Expression scope = CCJSqlParserUtil.parseCondExpression(column + " IN (" + inClause + ")");
             return where == null ? scope : new AndExpression(where, scope);
         } catch (Exception e) {
             // 解析异常时 fail-open(不过滤),避免拦截器破坏全部查询
