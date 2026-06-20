@@ -12,6 +12,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import cc.oofo.auth.security.filter.AuditContextFilter;
+import cc.oofo.auth.security.filter.DataScopeFilter;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
 import lombok.Data;
@@ -28,12 +29,14 @@ public class WebSecurityConfig implements WebMvcConfigurer {
     private final CorsProperties corsProperties;
     private final InterceptorProperties interceptorProperties;
     private final AuditContextFilter auditContextFilter;
+    private final DataScopeFilter dataScopeFilter;
 
     public WebSecurityConfig(CorsProperties corsProperties, InterceptorProperties interceptorProperties,
-            AuditContextFilter auditContextFilter) {
+            AuditContextFilter auditContextFilter, DataScopeFilter dataScopeFilter) {
         this.corsProperties = corsProperties;
         this.interceptorProperties = interceptorProperties;
         this.auditContextFilter = auditContextFilter;
+        this.dataScopeFilter = dataScopeFilter;
     }
 
     /**
@@ -79,6 +82,11 @@ public class WebSecurityConfig implements WebMvcConfigurer {
 
         // 将登录用户写入审计上下文，供持久层自动填充
         registry.addInterceptor(auditContextFilter)
+                .addPathPatterns(includePatterns)
+                .excludePathPatterns(excludePatterns);
+
+        // F1 数据权限:按登录用户解析机构数据范围,写入 ThreadLocal 供持久层过滤
+        registry.addInterceptor(dataScopeFilter)
                 .addPathPatterns(includePatterns)
                 .excludePathPatterns(excludePatterns);
     }
