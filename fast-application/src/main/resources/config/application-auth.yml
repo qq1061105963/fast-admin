@@ -33,6 +33,8 @@ interceptor:
       - "/**"
     exclude-patterns:
       - "/auth/login"
+      # 公众查询(免登录,脱敏;限流待补)
+      - "/public/**"
       # Knife4j / Swagger 文档放行
       - "/doc.html"
       - "/webjars/**"
