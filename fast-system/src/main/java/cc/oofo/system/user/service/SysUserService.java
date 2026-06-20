@@ -64,6 +64,8 @@ public class SysUserService extends BaseService<SysUser> implements SysUserApi {
         }
         SysUserInfoDto userInfoDto = new SysUserInfoDto();
         BeanUtils.copyProperties(user, userInfoDto);
+        // 角色名称(供前端按角色定制首页面板)
+        userInfoDto.setRoles(sysUsersRolesMapper.selectRoleNamesByUserId(user.getId()));
         return userInfoDto;
     }
 

@@ -1,8 +1,10 @@
 package cc.oofo.system.user.dto;
 
+import java.util.List;
+
 /**
  * 系统用户信息DTO
- * 
+ *
  * @author Sir丶雨轩
  * @since 2025/11/14
  */
@@ -14,6 +16,16 @@ public class SysUserInfoDto {
     private String phone;
     private String nickname;
     private String avatar;
+    /** 角色名称列表(供前端按角色定制首页面板等) */
+    private List<String> roles;
+
+    public List<String> getRoles() {
+        return roles;
+    }
+
+    public void setRoles(List<String> roles) {
+        this.roles = roles;
+    }
 
     public String getId() {
         return id;

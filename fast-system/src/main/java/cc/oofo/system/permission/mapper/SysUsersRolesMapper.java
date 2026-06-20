@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import cc.oofo.framework.core.mapper.BaseMapper;
 import cc.oofo.system.permission.entity.SysUsersRoles;
@@ -31,5 +32,15 @@ public interface SysUsersRolesMapper extends BaseMapper<SysUsersRoles> {
      * @param userId 用户ID
      */
     void deleteByUserId(@Param("userId") String userId);
+
+    /**
+     * 查询用户的角色名称列表(供首页按角色定制面板等)
+     *
+     * @param userId 用户ID
+     * @return 角色名称列表
+     */
+    @Select("SELECT r.name FROM sys_users_roles ur JOIN sys_role r ON r.id = ur.role_id "
+            + "WHERE ur.user_id = #{userId} AND r.is_deleted = 0")
+    List<String> selectRoleNamesByUserId(@Param("userId") String userId);
 
 }
