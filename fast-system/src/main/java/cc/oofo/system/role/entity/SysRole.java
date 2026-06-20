@@ -38,6 +38,11 @@ public class SysRole extends BaseEntity<SysRole> {
     private Boolean isEnabled;
 
     /**
+     * 数据范围(F1):1全部 2本机构及下级 3本机构
+     */
+    private Integer dataScope;
+
+    /**
      * 角色对应的权限列表
      */
     @TableField(exist = false)

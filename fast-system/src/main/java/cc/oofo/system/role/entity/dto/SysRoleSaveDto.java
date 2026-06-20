@@ -37,6 +37,11 @@ public class SysRoleSaveDto {
     private String remark;
 
     /**
+     * 数据范围(F1):1全部 2本机构及下级 3本机构
+     */
+    private Integer dataScope;
+
+    /**
      * 权限列表
      */
     private List<String> permissions;

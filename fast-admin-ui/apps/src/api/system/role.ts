@@ -10,6 +10,8 @@ export namespace SystemRoleApi {
     permissions: string[];
     remark?: string;
     status: 0 | 1;
+    /** 数据范围(F1):1全部 2本机构及下级 3本机构 */
+    dataScope?: 1 | 2 | 3;
   }
 }
 const BaseUrl = '/system/role';

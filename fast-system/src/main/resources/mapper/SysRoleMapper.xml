@@ -11,6 +11,7 @@
         <result property="isEnabled" column="is_enabled" />
         <!-- status字段基于isEnabled计算：1启用，0禁用 -->
         <result property="status" column="is_enabled" />
+        <result property="dataScope" column="data_scope" />
         <result property="createTime" column="created_at" />
         <result property="updateTime" column="updated_at" />
         <collection property="permissions" ofType="java.lang.String">

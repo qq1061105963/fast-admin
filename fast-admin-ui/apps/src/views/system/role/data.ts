@@ -2,6 +2,13 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemRoleApi } from '#/api';
 
+/** 数据范围(F1):与后端 sys_role.data_scope 对应 */
+export const DATA_SCOPE_OPTIONS = [
+  { color: 'default', label: '全部数据', value: 1 },
+  { color: 'processing', label: '本机构及下级', value: 2 },
+  { color: 'warning', label: '本机构', value: 3 },
+];
+
 export function useFormSchema(): VbenFormSchema[] {
   return [
     {
@@ -23,6 +30,14 @@ export function useFormSchema(): VbenFormSchema[] {
       defaultValue: 1,
       fieldName: 'status',
       label: '状态',
+    },
+    {
+      component: 'Select',
+      componentProps: { allowClear: false, options: DATA_SCOPE_OPTIONS },
+      defaultValue: 1,
+      fieldName: 'dataScope',
+      label: '数据范围',
+      help: '控制该角色用户可见的机构数据范围(全部/本机构及下级/本机构)',
     },
     {
       component: 'Textarea',
@@ -95,6 +110,12 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
       field: 'status',
       title: '状态',
       width: 100,
+    },
+    {
+      cellRender: { name: 'CellTag', options: DATA_SCOPE_OPTIONS },
+      field: 'dataScope',
+      title: '数据范围',
+      width: 130,
     },
     {
       field: 'remark',
