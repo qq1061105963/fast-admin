@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cc.oofo.biz.stat.mapper.StatMapper">
+
+    <resultMap id="reportRow" type="cc.oofo.biz.stat.entity.dto.VerificationReportRow">
+        <result column="rk" property="key"/>
+        <result column="rn" property="name"/>
+        <result column="total" property="total"/>
+        <result column="qualified" property="qualified"/>
+        <result column="unqualified" property="unqualified"/>
+        <result column="inner_verify" property="innerVerify"/>
+        <result column="outer_verify" property="outerVerify"/>
+    </resultMap>
+
+    <!-- 事实表 = 已确认检定明细;join 器具/委托单/单位 -->
+    <sql id="reportFrom">
+        FROM biz_delegate_item di
+        JOIN biz_meter m ON m.id = di.meter_id AND m.is_deleted = 0
+        JOIN biz_delegate d ON d.id = di.delegate_id AND d.is_deleted = 0
+        LEFT JOIN biz_org o ON o.id = m.org_id
+    </sql>
+
+    <!-- 公共过滤:仅已确认明细 + 日期区间 + 数据范围(手动下传) -->
+    <sql id="reportWhere">
+        WHERE di.is_deleted = 0 AND di.confm_conclusion IS NOT NULL
+        <if test="startDate != null and startDate != ''">
+            AND di.cali_cplt_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND di.cali_cplt_date &lt;= CONCAT(#{endDate}, ' 23:59:59')
+        </if>
+        <if test="scope != null and scope.restricted">
+            <choose>
+                <when test="scope.scopeType == 4">
+                    <choose>
+                        <when test="scope.areaPrefix != null and scope.areaPrefix != ''">
+                            AND o.area_code LIKE CONCAT(#{scope.areaPrefix}, '%')
+                        </when>
+                        <otherwise>AND 1 = 0</otherwise>
+                    </choose>
+                </when>
+                <otherwise>
+                    <choose>
+                        <when test="scope.orgIds != null and scope.orgIds.size() &gt; 0">
+                            AND m.org_id IN
+                            <foreach collection="scope.orgIds" item="oid" open="(" separator="," close=")">#{oid}</foreach>
+                        </when>
+                        <otherwise>AND 1 = 0</otherwise>
+                    </choose>
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <!-- 分组键表达式(随维度切换) -->
+    <sql id="dimKey">
+        <choose>
+            <when test="dimension == 'organization'">m.org_id AS rk, o.name AS rn</when>
+            <when test="dimension == 'meter_name'">m.name AS rk, m.name AS rn</when>
+            <otherwise>o.area_code AS rk, o.area_code AS rn</otherwise>
+        </choose>
+    </sql>
+    <sql id="dimGroupBy">
+        <choose>
+            <when test="dimension == 'organization'">m.org_id, o.name</when>
+            <when test="dimension == 'meter_name'">m.name</when>
+            <otherwise>o.area_code</otherwise>
+        </choose>
+    </sql>
+
+    <select id="verificationReport" resultMap="reportRow">
+        SELECT
+        <include refid="dimKey"/>,
+        COUNT(*) AS total,
+        SUM(CASE WHEN di.confm_conclusion IN ('qualified','limited','permitted') THEN 1 ELSE 0 END) AS qualified,
+        SUM(CASE WHEN di.confm_conclusion = 'unqualified' THEN 1 ELSE 0 END) AS unqualified,
+        SUM(CASE WHEN d.inspe_location = '1' THEN 1 ELSE 0 END) AS inner_verify,
+        SUM(CASE WHEN d.inspe_location = '3' THEN 1 ELSE 0 END) AS outer_verify
+        <include refid="reportFrom"/>
+        <include refid="reportWhere"/>
+        GROUP BY <include refid="dimGroupBy"/>
+        ORDER BY total DESC
+    </select>
+
+    <select id="verificationBreakdown" resultType="java.util.Map">
+        SELECT
+        <choose>
+            <when test="dimension == 'organization'">m.org_id AS rk, m.prof_code AS code</when>
+            <when test="dimension == 'meter_name'">m.name AS rk, m.usage_code AS code</when>
+            <otherwise>o.area_code AS rk, m.prof_code AS code</otherwise>
+        </choose>,
+        COUNT(*) AS cnt
+        <include refid="reportFrom"/>
+        <include refid="reportWhere"/>
+        GROUP BY rk, code
+    </select>
+
+</mapper>

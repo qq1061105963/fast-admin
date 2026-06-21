@@ -1,10 +1,14 @@
 package cc.oofo.biz.stat.controller;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cc.oofo.biz.stat.entity.dto.StatOverviewDto;
+import cc.oofo.biz.stat.entity.dto.VerificationReportRow;
 import cc.oofo.biz.stat.service.StatService;
 import cc.oofo.framework.web.response.Rs;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,18 @@ public class StatController {
     @GetMapping(path = "/overview")
     public Rs<StatOverviewDto> overview() {
         return Rs.ok(statService.overview());
+    }
+
+    /**
+     * 检定情况汇总报表(按 辖区 district / 单位 organization / 器具名称 meter_name 维度聚合)。
+     * 自动按当前用户数据范围过滤。
+     */
+    @GetMapping(path = "/verification-report")
+    public Rs<List<VerificationReportRow>> verificationReport(
+            @RequestParam(defaultValue = "district") String dimension,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
+        return Rs.ok(statService.verificationReport(dimension, startDate, endDate));
     }
 
 }
