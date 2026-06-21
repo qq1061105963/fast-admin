@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cc.oofo.biz.orgrelation.mapper.OrgRelationMapper">
+
+    <!-- 我的审批/监管单位:本机构已绑定的机构(join biz_org 取名/码/辖区) -->
+    <select id="selectMyRelations" resultType="cc.oofo.biz.orgrelation.entity.vo.OrgRelationVo">
+        SELECT r.id AS id, r.instit_id AS instit_id, o.name AS org_name,
+               o.org_code AS org_code, o.area_code AS area_code,
+               r.rel_type AS rel_type, r.remarks AS remarks
+        FROM biz_org_relation r
+        JOIN biz_org o ON o.id = r.instit_id
+        WHERE r.is_deleted = 0 AND r.apply_org_id = #{applyOrgId}
+        <if test="relType != null and relType != ''">AND r.rel_type = #{relType}</if>
+        <if test="orgName != null and orgName != ''">AND o.name LIKE CONCAT('%', #{orgName}, '%')</if>
+        ORDER BY o.name
+    </select>
+
+    <!-- 可添加机构:检定机构(is_instit)或政府监管(is_govern),已审核,排除已绑定与本机构自身 -->
+    <select id="selectSelectable" resultType="java.util.Map">
+        SELECT o.id AS org_id, o.name AS org_name, o.org_code AS org_code, o.area_code AS area_code,
+               o.is_instit AS is_instit, o.is_govern AS is_govern
+        FROM biz_org o
+        WHERE o.is_deleted = 0 AND o.audit_status = 'approved'
+          AND (o.is_instit = 1 OR o.is_govern = 1)
+          AND o.id &lt;&gt; #{applyOrgId}
+          AND o.id NOT IN (
+              SELECT instit_id FROM biz_org_relation
+              WHERE apply_org_id = #{applyOrgId} AND is_deleted = 0
+          )
+        <if test="orgName != null and orgName != ''">AND o.name LIKE CONCAT('%', #{orgName}, '%')</if>
+        ORDER BY o.name
+        LIMIT 100
+    </select>
+
+</mapper>
