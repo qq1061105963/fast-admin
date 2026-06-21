@@ -1,7 +1,10 @@
 package cc.oofo.biz.delegate.service;
 
+import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +18,7 @@ import cc.oofo.biz.delegate.entity.Delegate;
 import cc.oofo.biz.delegate.entity.DelegateItem;
 import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateCreateDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.mapper.DelegateItemMapper;
 import cc.oofo.biz.meter.entity.Meter;
@@ -53,8 +57,82 @@ public class DelegateService extends BaseService<Delegate> {
     /** 收货核对(dict:receive_status) */
     private static final String R_RECEIVED = "received";
 
+    /** 菜单状态分组 → order_status 集合(检校委托/委托处理 的 4 个二级菜单) */
+    private static final Map<String, List<String>> STATUS_GROUPS = Map.of(
+            "new", List.of("created"),
+            "processing", List.of("sent", "received", "accepted", "assigned"),
+            "finished", List.of("completed", "paid", "picked_up"),
+            "returned", List.of("returned"));
+
     public Page<Delegate> page(DelegateQuery query) {
-        return page(query.getMPPage(), query.getQueryWrapper());
+        QueryWrapper<Delegate> qw = query.getQueryWrapper();
+        List<String> statuses = query.getStatusGroup() == null ? null
+                : STATUS_GROUPS.get(query.getStatusGroup());
+        if (statuses != null) {
+            qw.in("order_status", statuses);
+        }
+        return page(query.getMPPage(), qw);
+    }
+
+    /** 使用单位发送委托单:created → sent */
+    public void send(String id) {
+        Delegate d = mustGet(id);
+        if (!"created".equals(d.getOrderStatus())) {
+            throw new BizException("仅新委托单可发送");
+        }
+        update(new UpdateWrapper<Delegate>().set("order_status", "sent").eq("id", id));
+    }
+
+    /**
+     * 可委托器具筛选(新建委托单选器具):本机构 + 在用 + 未被占用(quote=0)+ 到期模式。
+     * mode:overdue 逾期未检(valid_date<今) / expiring 即将到期(今~今+days) / any 任意。
+     */
+    public Page<Meter> selectableMeters(String orgId, String mode, Integer days, long page, long pageSize) {
+        if (orgId == null || orgId.isEmpty()) {
+            throw new BizException("机构不能为空");
+        }
+        QueryWrapper<Meter> qw = new QueryWrapper<Meter>()
+                .eq("org_id", orgId).eq("trans_status", "in_use").eq("quote", 0);
+        Date now = new Date();
+        if ("overdue".equals(mode)) {
+            qw.isNotNull("valid_date").lt("valid_date", now);
+        } else if ("expiring".equals(mode)) {
+            int d = (days == null || days <= 0) ? 30 : days;
+            Date end = new Date(now.getTime() + (long) d * 24 * 3600 * 1000);
+            qw.isNotNull("valid_date").ge("valid_date", now).le("valid_date", end);
+        }
+        return meterMapper.selectPage(new Page<>(page <= 0 ? 1 : page, pageSize <= 0 ? 20 : pageSize), qw);
+    }
+
+    /** 新建委托单(created)+ 建器具明细 + 标记器具被占用(quote=1) */
+    public String create(DelegateCreateDto dto) {
+        if (dto.getMeterIds() == null || dto.getMeterIds().isEmpty()) {
+            throw new BizException("请选择委托器具");
+        }
+        Delegate d = new Delegate();
+        d.setOrderNo(genOrderNo());
+        d.setClientOrgId(dto.getClientOrgId());
+        d.setVeriOrgId(dto.getVeriOrgId());
+        d.setCheckType(dto.getCheckType());
+        d.setInspeLocation(dto.getInspeLocation());
+        d.setRemarks(dto.getRemarks());
+        d.setOrderStatus("created");
+        save(d);
+        for (String mid : dto.getMeterIds()) {
+            DelegateItem item = new DelegateItem();
+            item.setDelegateId(d.getId());
+            item.setMeterId(mid);
+            delegateItemMapper.insert(item);
+        }
+        // 标记器具被委托单占用,防重复委托
+        meterMapper.update(null, new UpdateWrapper<Meter>().set("quote", 1).in("id", dto.getMeterIds()));
+        return d.getId();
+    }
+
+    /** 委托单号:D + yyMMddHHmmss + 2位随机 */
+    private String genOrderNo() {
+        return "D" + new SimpleDateFormat("yyMMddHHmmss").format(new Date())
+                + String.format("%02d", new Random().nextInt(100));
     }
 
     public Delegate detail(String id) {

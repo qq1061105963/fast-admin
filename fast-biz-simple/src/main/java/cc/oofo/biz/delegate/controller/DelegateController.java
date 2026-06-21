@@ -1,6 +1,7 @@
 package cc.oofo.biz.delegate.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,14 +9,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cc.oofo.biz.delegate.entity.Delegate;
 import cc.oofo.biz.delegate.entity.DelegateItem;
 import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateCreateDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.service.DelegateService;
+import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.framework.web.response.Ps;
 import cc.oofo.framework.web.response.Rs;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +57,29 @@ public class DelegateController {
     @DeleteMapping(path = "/{id}")
     public Rs<Void> del(@PathVariable String id) {
         delegateService.del(id);
+        return Rs.ok();
+    }
+
+    /** 新建委托单(使用单位;返回 {id}) */
+    @PostMapping
+    public Rs<Map<String, String>> create(@RequestBody DelegateCreateDto dto) {
+        return Rs.ok(Map.of("id", delegateService.create(dto)));
+    }
+
+    /** 可委托器具筛选(逾期未检 overdue / 即将到期 expiring / 任意 any) */
+    @GetMapping(path = "/selectable-meters")
+    public Ps<Meter> selectableMeters(@RequestParam String orgId,
+            @RequestParam(defaultValue = "any") String mode,
+            @RequestParam(required = false) Integer days,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "20") long pageSize) {
+        return Ps.ok(delegateService.selectableMeters(orgId, mode, days, page, pageSize));
+    }
+
+    /** 使用单位:发送委托单(created → sent) */
+    @PostMapping(path = "/{id}/send")
+    public Rs<Void> send(@PathVariable String id) {
+        delegateService.send(id);
         return Rs.ok();
     }
 

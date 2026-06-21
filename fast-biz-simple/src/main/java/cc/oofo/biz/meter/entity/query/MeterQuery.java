@@ -16,25 +16,25 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = false)
 public class MeterQuery extends BaseQuery<Meter> {
 
-    @QueryField(operator = Operator.LIKE)
+    @QueryField(operator = Operator.LIKE, prop = "met_code")
     private String metCode;
 
     @QueryField(operator = Operator.LIKE)
     private String name;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "org_id")
     private String orgId;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "trans_status")
     private String transStatus;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "strg_flag")
     private String strgFlag;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "category_code")
     private String categoryCode;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "veri_org_id")
     private String veriOrgId;
 
 }

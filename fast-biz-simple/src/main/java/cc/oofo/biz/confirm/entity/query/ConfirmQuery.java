@@ -16,16 +16,16 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = false)
 public class ConfirmQuery extends BaseQuery<DelegateItem> {
 
-    @QueryField(operator = Operator.LIKE)
+    @QueryField(operator = Operator.LIKE, prop = "certi_no")
     private String certiNo;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "delegate_id")
     private String delegateId;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "meter_id")
     private String meterId;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "confm_conclusion")
     private String confmConclusion;
 
 }

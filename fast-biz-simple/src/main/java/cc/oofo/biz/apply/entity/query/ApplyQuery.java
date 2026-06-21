@@ -16,16 +16,16 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = false)
 public class ApplyQuery extends BaseQuery<Apply> {
 
-    @QueryField(operator = Operator.LIKE)
+    @QueryField(operator = Operator.LIKE, prop = "apply_no")
     private String applyNo;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "audit_status")
     private String auditStatus;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "apply_org_id")
     private String applyOrgId;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "instit_id")
     private String institId;
 
 }

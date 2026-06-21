@@ -16,10 +16,10 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = false)
 public class MeterCertificateQuery extends BaseQuery<MeterCertificate> {
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "meter_id")
     private String meterId;
 
-    @QueryField(operator = Operator.LIKE)
+    @QueryField(operator = Operator.LIKE, prop = "file_name")
     private String fileName;
 
 }

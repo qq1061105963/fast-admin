@@ -19,19 +19,19 @@ public class OrgQuery extends BaseQuery<Org> {
     @QueryField(operator = Operator.LIKE)
     private String name;
 
-    @QueryField(operator = Operator.LIKE)
+    @QueryField(operator = Operator.LIKE, prop = "org_code")
     private String orgCode;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "area_code")
     private String areaCode;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "audit_status")
     private String auditStatus;
 
     @QueryField(operator = Operator.EQ)
     private String pid;
 
-    @QueryField(operator = Operator.EQ)
+    @QueryField(operator = Operator.EQ, prop = "is_instit")
     private Boolean isInstit;
 
 }
