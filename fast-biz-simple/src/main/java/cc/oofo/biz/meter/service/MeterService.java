@@ -33,7 +33,7 @@ public class MeterService extends BaseService<Meter> {
         return meter;
     }
 
-    public void add(MeterSaveDto dto) {
+    public String add(MeterSaveDto dto) {
         Meter entity = new Meter();
         BeanUtils.copyProperties(dto, entity);
         if (entity.getTransStatus() == null) {
@@ -43,6 +43,7 @@ public class MeterService extends BaseService<Meter> {
             entity.setStrgFlag("unconfirmed");
         }
         save(entity);
+        return entity.getId();
     }
 
     public void update(MeterSaveDto dto) {

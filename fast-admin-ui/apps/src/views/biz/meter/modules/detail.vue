@@ -7,6 +7,7 @@ import { useVbenDrawer } from '@vben/common-ui';
 
 import { Descriptions, DescriptionsItem, Tag } from 'ant-design-vue';
 
+import { getMeterCategories, getMeterClasses } from '#/api/biz/meter';
 import { listDictDataByType } from '#/api/system/dict';
 
 import { STRG_FLAG_OPTIONS, TRANS_STATUS_OPTIONS } from '../data';
@@ -14,10 +15,11 @@ import { STRG_FLAG_OPTIONS, TRANS_STATUS_OPTIONS } from '../data';
 const data = ref<BizMeterApi.BizMeter>();
 // 各分类字典 value->label 缓存
 const dictMaps = ref<Record<string, Record<string, string>>>({});
+// 项别/种别(独立业务表)code->name
+const catMap = ref<Record<string, string>>({});
+const clsMap = ref<Record<string, string>>({});
 
 const DICTS = [
-  'meter_category',
-  'meter_class',
   'abc_manage_code',
   'meter_major',
   'meter_usage',
@@ -28,6 +30,12 @@ const DICTS = [
 function dictLabel(type: string, v?: string) {
   if (!v) return '-';
   return dictMaps.value[type]?.[v] ?? v;
+}
+function catLabel(v?: string) {
+  return v ? (catMap.value[v] ?? v) : '-';
+}
+function clsLabel(v?: string) {
+  return v ? (clsMap.value[v] ?? v) : '-';
 }
 
 const transTag = computed(() =>
@@ -47,8 +55,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
     if (!isOpen) return;
     data.value = drawerApi.getData<BizMeterApi.BizMeter>();
     if (Object.keys(dictMaps.value).length === 0) {
-      await Promise.all(
-        DICTS.map(async (t) => {
+      await Promise.all([
+        ...DICTS.map(async (t) => {
           try {
             const list = await listDictDataByType(t);
             dictMaps.value[t] = Object.fromEntries(
@@ -58,7 +66,21 @@ const [Drawer, drawerApi] = useVbenDrawer({
             dictMaps.value[t] = {};
           }
         }),
-      );
+        getMeterCategories()
+          .then((d) => {
+            catMap.value = Object.fromEntries(
+              (d || []).map((c) => [c.code, c.name]),
+            );
+          })
+          .catch(() => {}),
+        getMeterClasses()
+          .then((d) => {
+            clsMap.value = Object.fromEntries(
+              (d || []).map((c) => [c.code, c.name]),
+            );
+          })
+          .catch(() => {}),
+      ]);
     }
   },
 });
@@ -84,8 +106,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <DescriptionsItem label="准确度">{{ show(data.accuracy) }}</DescriptionsItem>
       <DescriptionsItem label="生产单位" :span="2">{{ show(data.facName) }}</DescriptionsItem>
 
-      <DescriptionsItem label="器具项别">{{ dictLabel('meter_category', data.categoryCode) }}</DescriptionsItem>
-      <DescriptionsItem label="器具种别">{{ dictLabel('meter_class', data.classCode) }}</DescriptionsItem>
+      <DescriptionsItem label="器具项别">{{ catLabel(data.categoryCode) }}</DescriptionsItem>
+      <DescriptionsItem label="器具种别">{{ clsLabel(data.classCode) }}</DescriptionsItem>
       <DescriptionsItem label="ABC管理码">{{ dictLabel('abc_manage_code', data.abcCode) }}</DescriptionsItem>
       <DescriptionsItem label="器具专业">{{ dictLabel('meter_major', data.profCode) }}</DescriptionsItem>
       <DescriptionsItem label="器具用途">{{ dictLabel('meter_usage', data.usageCode) }}</DescriptionsItem>

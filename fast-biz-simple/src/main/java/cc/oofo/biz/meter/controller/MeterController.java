@@ -41,10 +41,10 @@ public class MeterController {
         return Rs.ok(meterService.detail(id));
     }
 
+    /** 新增,返回 {id:新器具ID}(供前端随后挂证书;包成对象避免命中 Rs.ok(String) 的 message 重载) */
     @PostMapping
-    public Rs<Void> add(@RequestBody MeterSaveDto dto) {
-        meterService.add(dto);
-        return Rs.ok();
+    public Rs<java.util.Map<String, String>> add(@RequestBody MeterSaveDto dto) {
+        return Rs.ok(java.util.Map.of("id", meterService.add(dto)));
     }
 
     @PutMapping

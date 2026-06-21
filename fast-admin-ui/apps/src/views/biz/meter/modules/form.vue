@@ -9,6 +9,7 @@ import { computed, reactive, ref } from 'vue';
 import { useVbenDrawer } from '@vben/common-ui';
 
 import {
+  Button,
   Collapse,
   CollapsePanel,
   DatePicker,
@@ -18,9 +19,19 @@ import {
   InputNumber,
   message,
   Select,
+  Upload,
 } from 'ant-design-vue';
 
-import { addMeter, updateMeter } from '#/api/biz/meter';
+import {
+  addCert,
+  uploadCertFile,
+} from '#/api/biz/cert';
+import {
+  addMeter,
+  getMeterCategories,
+  getMeterClasses,
+  updateMeter,
+} from '#/api/biz/meter';
 import { listDictDataByType } from '#/api/system/dict';
 
 import { FORM_SECTIONS } from '../data';
@@ -29,17 +40,24 @@ const emit = defineEmits(['success']);
 
 const formRef = ref();
 const editId = ref<string>();
-const activeKeys = ref<string[]>(['base', 'manage', 'trace']);
+const activeKeys = ref<string[]>(['base', 'manage', 'trace', 'cert']);
 const submitting = ref(false);
 const form = reactive<Record<string, any>>({});
-// 字典选项缓存:dictType -> options
 const dictMap = reactive<Record<string, Array<{ dictLabel: string; dictValue: string }>>>({});
+// 项别/种别(独立业务表,级联)
+const categories = ref<Array<{ code: string; name: string }>>([]);
+const allClasses = ref<Array<{ categoryCode: string; code: string; name: string }>>([]);
+// 待上传证书文件(新增时)
+const certFiles = ref<File[]>([]);
 
 const getTitle = computed(() => (editId.value ? '编辑器具' : '新增器具'));
-/** 非首次检定时,有效期/周期必填 */
 const notFirst = computed(() => form.isFirstIdentify === 1);
+const filteredClasses = computed(() =>
+  form.categoryCode
+    ? allClasses.value.filter((c) => c.categoryCode === form.categoryCode)
+    : allClasses.value,
+);
 
-/** 动态校验规则 */
 const rules = computed<Record<string, Rule[]>>(() => {
   const r: Record<string, Rule[]> = {};
   for (const section of FORM_SECTIONS) {
@@ -66,13 +84,13 @@ const rules = computed<Record<string, Rule[]>>(() => {
   return r;
 });
 
-async function loadDicts() {
+async function loadOptions() {
   const types = new Set<string>();
   FORM_SECTIONS.forEach((s) =>
     s.fields.forEach((f) => f.dictType && types.add(f.dictType)),
   );
-  await Promise.all(
-    [...types].map(async (t) => {
+  await Promise.all([
+    ...[...types].map(async (t) => {
       if (!dictMap[t]) {
         try {
           dictMap[t] = (await listDictDataByType(t)) as any;
@@ -81,13 +99,24 @@ async function loadDicts() {
         }
       }
     }),
-  );
+    categories.value.length === 0
+      ? getMeterCategories().then((d) => (categories.value = d || [])).catch(() => {})
+      : Promise.resolve(),
+    allClasses.value.length === 0
+      ? getMeterClasses().then((d) => (allClasses.value = d || [])).catch(() => {})
+      : Promise.resolve(),
+  ]);
+}
+
+function onCategoryChange() {
+  // 切项别清种别(级联)
+  form.classCode = undefined;
 }
 
 function resetForm(data?: BizMeterApi.BizMeter | null) {
   Object.keys(form).forEach((k) => delete form[k]);
+  certFiles.value = [];
   if (data) Object.assign(form, data);
-  // 默认值
   if (form.transStatus === undefined) form.transStatus = 'pending_accept';
   if (form.isCompulsoryMeter === undefined) form.isCompulsoryMeter = false;
   if (form.isFirstIdentify === undefined) {
@@ -95,8 +124,24 @@ function resetForm(data?: BizMeterApi.BizMeter | null) {
   }
 }
 
+async function uploadCerts(meterId: string) {
+  for (const file of certFiles.value) {
+    try {
+      const sf = await uploadCertFile(file, meterId);
+      await addCert({
+        meterId,
+        fileName: sf.originalName || file.name,
+        fileId: sf.id,
+        certificateUrl: sf.url,
+      });
+    } catch {
+      /* 单个证书失败不阻断 */
+    }
+  }
+}
+
 const [Drawer, drawerApi] = useVbenDrawer({
-  class: 'w-[860px]',
+  class: 'w-[880px]',
   async onConfirm() {
     try {
       await formRef.value?.validate();
@@ -108,10 +153,14 @@ const [Drawer, drawerApi] = useVbenDrawer({
     drawerApi.setState({ confirmLoading: true });
     try {
       const payload = { ...form };
-      delete payload.isFirstIdentify; // 仅前端联动用
-      await (editId.value
-        ? updateMeter({ ...payload, id: editId.value })
-        : addMeter(payload as Omit<BizMeterApi.BizMeter, 'id'>));
+      delete payload.isFirstIdentify;
+      if (editId.value) {
+        await updateMeter({ ...payload, id: editId.value });
+      } else {
+        const res = await addMeter(payload as Omit<BizMeterApi.BizMeter, 'id'>);
+        const newId = res?.id;
+        if (newId && certFiles.value.length > 0) await uploadCerts(newId);
+      }
       message.success(editId.value ? '修改成功' : '新增成功');
       drawerApi.close();
       emit('success');
@@ -122,20 +171,29 @@ const [Drawer, drawerApi] = useVbenDrawer({
   },
   async onOpenChange(isOpen) {
     if (!isOpen) return;
-    await loadDicts();
+    await loadOptions();
     const data = drawerApi.getData<BizMeterApi.BizMeter | null>();
     editId.value = data?.id;
     resetForm(data);
-    activeKeys.value = ['base', 'manage', 'trace'];
+    activeKeys.value = ['base', 'manage', 'trace', 'cert'];
   },
 });
 
 function isShown(f: FormField) {
-  // 有效期/周期 仅"非首次检定"时显示(对齐老系统联动)
   if ((f.field === 'validDate' || f.field === 'veriMonths') && !notFirst.value) {
     return false;
   }
   return true;
+}
+
+/** Upload before-upload:收集文件,阻止自动上传 */
+function beforeCert(file: File) {
+  certFiles.value.push(file);
+  return false;
+}
+function removeCert(file: any) {
+  const i = certFiles.value.findIndex((f) => f === file || f.name === file.name);
+  if (i >= 0) certFiles.value.splice(i, 1);
 }
 </script>
 
@@ -184,6 +242,27 @@ function isShown(f: FormField) {
                   :options="f.options"
                   allow-clear
                 />
+                <!-- 项别(级联源) -->
+                <Select
+                  v-else-if="f.type === 'category'"
+                  v-model:value="form.categoryCode"
+                  :options="categories"
+                  :field-names="{ label: 'name', value: 'code' }"
+                  allow-clear
+                  show-search
+                  option-filter-prop="name"
+                  @change="onCategoryChange"
+                />
+                <!-- 种别(按项别级联) -->
+                <Select
+                  v-else-if="f.type === 'class'"
+                  v-model:value="form.classCode"
+                  :options="filteredClasses"
+                  :field-names="{ label: 'name', value: 'code' }"
+                  allow-clear
+                  show-search
+                  option-filter-prop="name"
+                />
                 <Select
                   v-else-if="f.type === 'dict'"
                   v-model:value="form[f.field]"
@@ -195,6 +274,22 @@ function isShown(f: FormField) {
                 />
               </FormItem>
             </template>
+          </div>
+        </CollapsePanel>
+
+        <!-- 证书上传(仅新增;编辑请在"器具证书"页/操作栏管理) -->
+        <CollapsePanel v-if="!editId" key="cert" header="证书上传">
+          <Upload
+            :before-upload="beforeCert"
+            :file-list="certFiles as any"
+            accept=".pdf,.jpg,.jpeg,.png"
+            multiple
+            @remove="removeCert"
+          >
+            <Button>选择证书文件</Button>
+          </Upload>
+          <div class="text-muted-foreground mt-2 text-xs">
+            保存器具后自动上传并关联(存入 sys_file,bizType=meter_cert)。
           </div>
         </CollapsePanel>
       </Collapse>

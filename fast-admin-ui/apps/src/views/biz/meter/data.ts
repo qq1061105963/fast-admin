@@ -30,6 +30,14 @@ export const BOOL_OPTIONS = [
   { label: '否', value: false },
 ];
 
+/** ABC 管理码:存 1/2/3,展示 A/B/C */
+export const ABC_OPTIONS = [
+  { label: 'A', value: '1' },
+  { label: 'B', value: '2' },
+  { label: 'C', value: '3' },
+];
+const ABC_MAP: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C' };
+
 /** 检定/校准周期(月)— 老系统固定档位 */
 export const VERI_MONTHS_OPTIONS = [0, 3, 6, 12, 24, 36, 60, 120].map((v) => ({
   label: String(v),
@@ -61,7 +69,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
       componentProps: { allowClear: true, options: TRANS_STATUS_OPTIONS } },
     { component: 'Select', fieldName: 'strgFlag', label: '强检判定',
       componentProps: { allowClear: true, options: STRG_FLAG_OPTIONS } },
-    { ...dictSelect('meter_category'), fieldName: 'categoryCode', label: '器具项别' },
+    { component: 'ApiSelect', fieldName: 'categoryCode', label: '器具项别',
+      componentProps: {
+        allowClear: true,
+        api: () => import('#/api/biz/meter').then((m) => m.getMeterCategories()),
+        labelField: 'name', valueField: 'code', class: 'w-full',
+      } },
   ];
 }
 
@@ -87,7 +100,8 @@ export function useColumns(
     { field: 'model', title: '规格型号', width: 130, showOverflow: 'tooltip' },
     { field: 'meaRange', title: '测量范围', width: 130, showOverflow: 'tooltip' },
     { field: 'accuracy', title: '准确度', width: 110, showOverflow: 'tooltip' },
-    { field: 'abcCode', title: 'ABC', width: 70 },
+    { field: 'abcCode', title: 'ABC', width: 70,
+      formatter: ({ cellValue }) => ABC_MAP[cellValue] ?? cellValue ?? '' },
     { field: 'usageCode', title: '用途', width: 90 },
     {
       cellRender: { name: 'CellTag', options: STRG_FLAG_OPTIONS },
@@ -123,7 +137,7 @@ export function useColumns(
 export interface FormField {
   field: keyof BizMeterApi.BizMeter | 'isFirstIdentify';
   label: string;
-  type: 'date' | 'dict' | 'input' | 'number' | 'select';
+  type: 'category' | 'class' | 'date' | 'dict' | 'input' | 'number' | 'select';
   required?: boolean;
   dictType?: string;
   options?: Array<{ label: string; value: any }>;
@@ -156,9 +170,9 @@ export const FORM_SECTIONS: FormSection[] = [
     key: 'manage',
     title: '管理信息',
     fields: [
-      { field: 'abcCode', label: 'ABC管理码', type: 'dict', dictType: 'abc_manage_code', required: true },
-      { field: 'categoryCode', label: '器具项别', type: 'dict', dictType: 'meter_category', required: true },
-      { field: 'classCode', label: '器具种别', type: 'dict', dictType: 'meter_class', required: true },
+      { field: 'abcCode', label: 'ABC管理码', type: 'select', options: ABC_OPTIONS, required: true },
+      { field: 'categoryCode', label: '器具项别', type: 'category', required: true },
+      { field: 'classCode', label: '器具种别', type: 'class', required: true },
       { field: 'profCode', label: '专业分类', type: 'dict', dictType: 'meter_major', required: true },
       { field: 'usageCode', label: '用途', type: 'dict', dictType: 'meter_usage', required: true },
       { field: 'transStatus', label: '器具状态', type: 'select', options: TRANS_STATUS_OPTIONS, required: true },
