@@ -7,10 +7,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+
 import cc.oofo.biz.stat.entity.dto.StatOverviewDto;
+import cc.oofo.biz.stat.entity.dto.VerificationLedgerRow;
 import cc.oofo.biz.stat.entity.dto.VerificationReportRow;
+import cc.oofo.biz.stat.entity.vo.VerificationLedgerExportVo;
 import cc.oofo.biz.stat.service.StatService;
+import cc.oofo.framework.excel.ExcelUtil;
+import cc.oofo.framework.web.response.Ps;
 import cc.oofo.framework.web.response.Rs;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -41,6 +48,40 @@ public class StatController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
         return Rs.ok(statService.verificationReport(dimension, startDate, endDate));
+    }
+
+    /**
+     * 检定台账分页(对应老 statistic.countMeters):强检器具检定明细。
+     * 按当前用户数据范围自动过滤。
+     *
+     * @param type 明细状态 returned/accepted/completed,空=全部
+     */
+    @GetMapping(path = "/ledger")
+    public Ps<VerificationLedgerRow> ledger(
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String profCode,
+            @RequestParam(required = false) String usageCode,
+            @RequestParam(required = false) String area,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "20") long pageSize) {
+        IPage<VerificationLedgerRow> p =
+                statService.ledgerPage(type, profCode, usageCode, area, startDate, endDate, page, pageSize);
+        return Ps.ok(p);
+    }
+
+    /** 检定台账导出 Excel(同筛选 + F1 范围) */
+    @GetMapping(path = "/ledger/export")
+    public void ledgerExport(HttpServletResponse response,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String profCode,
+            @RequestParam(required = false) String usageCode,
+            @RequestParam(required = false) String area,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
+        ExcelUtil.export(response, "检定台账", VerificationLedgerExportVo.class,
+                statService.ledgerExport(type, profCode, usageCode, area, startDate, endDate));
     }
 
 }

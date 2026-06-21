@@ -30,6 +30,11 @@
         <if test="endDate != null and endDate != ''">
             AND di.cali_cplt_date &lt;= CONCAT(#{endDate}, ' 23:59:59')
         </if>
+        <include refid="scopeFilter"/>
+    </sql>
+
+    <!-- 数据范围(手动下传 DataScopeContext):机构树 m.org_id IN / 辖区 o.area_code 前缀 -->
+    <sql id="scopeFilter">
         <if test="scope != null and scope.restricted">
             <choose>
                 <when test="scope.scopeType == 4">
@@ -94,6 +99,63 @@
         <include refid="reportFrom"/>
         <include refid="reportWhere"/>
         GROUP BY rk, code
+    </select>
+
+    <!-- ==================== 检定台账(明细) ==================== -->
+    <sql id="ledgerColumns">
+        di.id AS id, d.order_no AS order_no, di.detail_status AS detail_status,
+        o.name AS org_name, o.area_code AS area_code,
+        m.name AS meter_name, m.model AS model, m.mea_range AS mea_range, m.accuracy AS accuracy,
+        m.dev_code AS dev_code, m.fac_code AS fac_code, m.fac_name AS fac_name,
+        m.prof_code AS prof_code, m.usage_code AS usage_code,
+        vo.name AS veri_org_name,
+        di.certi_no AS certi_no, di.confm_conclusion AS confm_conclusion,
+        di.cali_cplt_date AS cali_cplt_date, di.valid_date AS valid_date,
+        d.accept_time AS accept_time, d.cplt_time AS cplt_time
+    </sql>
+
+    <sql id="ledgerFrom">
+        FROM biz_delegate_item di
+        JOIN biz_meter m ON m.id = di.meter_id AND m.is_deleted = 0
+        JOIN biz_delegate d ON d.id = di.delegate_id AND d.is_deleted = 0
+        LEFT JOIN biz_org o ON o.id = m.org_id
+        LEFT JOIN biz_org vo ON vo.id = m.last_veri_org_id
+    </sql>
+
+    <sql id="ledgerWhere">
+        WHERE di.is_deleted = 0
+        <if test="type != null and type != ''">AND di.detail_status = #{type}</if>
+        <if test="profCode != null and profCode != ''">AND m.prof_code = #{profCode}</if>
+        <if test="usageCode != null and usageCode != ''">AND m.usage_code = #{usageCode}</if>
+        <if test="area != null and area != ''">AND o.area_code LIKE CONCAT(#{area}, '%')</if>
+        <!-- 日期区间:completed 按委托单完成时间,其余按受理时间(忠实老口径) -->
+        <if test="startDate != null and startDate != ''">
+            <choose>
+                <when test="type == 'completed'">AND d.cplt_time &gt;= #{startDate}</when>
+                <otherwise>AND d.accept_time &gt;= #{startDate}</otherwise>
+            </choose>
+        </if>
+        <if test="endDate != null and endDate != ''">
+            <choose>
+                <when test="type == 'completed'">AND d.cplt_time &lt;= CONCAT(#{endDate}, ' 23:59:59')</when>
+                <otherwise>AND d.accept_time &lt;= CONCAT(#{endDate}, ' 23:59:59')</otherwise>
+            </choose>
+        </if>
+        <include refid="scopeFilter"/>
+    </sql>
+
+    <select id="selectLedgerPage" resultType="cc.oofo.biz.stat.entity.dto.VerificationLedgerRow">
+        SELECT <include refid="ledgerColumns"/>
+        <include refid="ledgerFrom"/>
+        <include refid="ledgerWhere"/>
+        ORDER BY di.cali_cplt_date DESC, d.order_no DESC
+    </select>
+
+    <select id="selectLedgerList" resultType="cc.oofo.biz.stat.entity.dto.VerificationLedgerRow">
+        SELECT <include refid="ledgerColumns"/>
+        <include refid="ledgerFrom"/>
+        <include refid="ledgerWhere"/>
+        ORDER BY di.cali_cplt_date DESC, d.order_no DESC
     </select>
 
 </mapper>

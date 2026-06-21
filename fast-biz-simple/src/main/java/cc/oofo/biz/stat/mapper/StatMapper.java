@@ -5,7 +5,12 @@ import java.util.Map;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+
+import cc.oofo.biz.stat.entity.dto.VerificationLedgerRow;
 import cc.oofo.biz.stat.entity.dto.VerificationReportRow;
 import cc.oofo.utils.context.DataScopeContext;
 
@@ -43,4 +48,42 @@ public interface StatMapper {
             @Param("startDate") String startDate,
             @Param("endDate") String endDate,
             @Param("scope") DataScopeContext scope);
+
+    /**
+     * 检定台账分页(对应老 statistic.countMeters):强检器具检定明细。
+     *
+     * @param page      MP 分页对象(分页插件自动改写 count + limit)
+     * @param type      明细状态 detail_status(returned/accepted/completed),空=全部
+     * @param profCode  专业码(meter_major),空=不限
+     * @param usageCode 用途码(meter_usage),空=不限
+     * @param area      辖区 area_code 前缀,空=不限
+     * @param startDate 日期下界(completed 按 cplt_time,否则 accept_time)
+     * @param endDate   日期上界
+     * @param scope     数据范围(null=不限)
+     */
+    IPage<VerificationLedgerRow> selectLedgerPage(
+            IPage<VerificationLedgerRow> page,
+            @Param("type") String type,
+            @Param("profCode") String profCode,
+            @Param("usageCode") String usageCode,
+            @Param("area") String area,
+            @Param("startDate") String startDate,
+            @Param("endDate") String endDate,
+            @Param("scope") DataScopeContext scope);
+
+    /** 检定台账全量(同筛选,供导出;不分页) */
+    List<VerificationLedgerRow> selectLedgerList(
+            @Param("type") String type,
+            @Param("profCode") String profCode,
+            @Param("usageCode") String usageCode,
+            @Param("area") String area,
+            @Param("startDate") String startDate,
+            @Param("endDate") String endDate,
+            @Param("scope") DataScopeContext scope);
+
+    /** 取字典 {v:码, l:名}(供导出翻译专业/用途;跳过 F1) */
+    @InterceptorIgnore(dataPermission = "true")
+    @Select("SELECT dict_value AS v, dict_label AS l FROM sys_dict_data "
+            + "WHERE dict_type = #{type} AND is_deleted = 0")
+    List<Map<String, Object>> selectDict(@Param("type") String type);
 }
