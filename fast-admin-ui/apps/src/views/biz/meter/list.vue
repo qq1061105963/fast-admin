@@ -17,9 +17,12 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteMeter, exportMeter, getMeterPage } from '#/api/biz/meter';
 
 import { useColumns, useGridFormSchema } from './data';
+import BatchEdit from './modules/batch-edit.vue';
 import Cert from './modules/cert.vue';
 import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
+import Import from './modules/import.vue';
+import Print from './modules/print.vue';
 import Stat from './modules/stat.vue';
 
 const [FormDrawer, formDrawerApi] = useVbenDrawer({
@@ -38,6 +41,46 @@ const [StatDrawer, statDrawerApi] = useVbenDrawer({
   connectedComponent: Stat,
   destroyOnClose: true,
 });
+const [ImportDrawer, importDrawerApi] = useVbenDrawer({
+  connectedComponent: Import,
+  destroyOnClose: true,
+});
+const [BatchEditDrawer, batchEditDrawerApi] = useVbenDrawer({
+  connectedComponent: BatchEdit,
+  destroyOnClose: true,
+});
+const [PrintDrawer, printDrawerApi] = useVbenDrawer({
+  connectedComponent: Print,
+  destroyOnClose: true,
+});
+
+/** 取当前勾选的器具行 */
+function selectedRows() {
+  return (gridApi.grid?.getCheckboxRecords?.() ?? []) as BizMeterApi.BizMeter[];
+}
+function selectedIds() {
+  return selectedRows().map((r) => r.id);
+}
+function requireSelection(): null | string[] {
+  const ids = selectedIds();
+  if (ids.length === 0) {
+    message.warning('请先在列表勾选器具');
+    return null;
+  }
+  return ids;
+}
+
+function onImport() {
+  importDrawerApi.open();
+}
+function onBatchEdit() {
+  const ids = requireSelection();
+  if (ids) batchEditDrawerApi.setData({ ids }).open();
+}
+function onBatchPrint() {
+  const ids = requireSelection();
+  if (ids) printDrawerApi.setData({ ids }).open();
+}
 
 const exporting = ref(false);
 async function onExport() {
@@ -151,9 +194,9 @@ function onRefresh() {
   gridApi.query();
 }
 
-/** 占位:导入/导出/批量修改/批量打印/RFID/二维码/台账统计(需后端/报表服务,下一批) */
+/** 占位:打印RFID/二维码(需报表服务+设备规格,下一批) */
 function todo(name: string) {
-  message.info(`「${name}」功能开发中(需后端/报表服务支持)`);
+  message.info(`「${name}」功能开发中(需报表服务/设备规格支持)`);
 }
 </script>
 
@@ -163,14 +206,17 @@ function todo(name: string) {
     <DetailDrawer />
     <CertDrawer />
     <StatDrawer />
+    <ImportDrawer @success="onRefresh" />
+    <BatchEditDrawer @success="onRefresh" />
+    <PrintDrawer />
     <Grid table-title="器具台账">
       <template #toolbar-tools>
         <div class="flex flex-wrap items-center gap-2">
           <Button @click="statDrawerApi.open()">台账统计</Button>
           <Button :loading="exporting" @click="onExport">导出</Button>
-          <Button @click="todo('导入')">导入</Button>
-          <Button @click="todo('批量修改')">批量修改</Button>
-          <Button @click="todo('批量打印')">批量打印</Button>
+          <Button @click="onImport">导入</Button>
+          <Button @click="onBatchEdit">批量修改</Button>
+          <Button @click="onBatchPrint">批量打印</Button>
           <Button @click="todo('打印RFID')">打印RFID</Button>
           <Button @click="todo('打印二维码')">打印二维码</Button>
           <AccessControl type="code" :codes="['biz:meter:add']">

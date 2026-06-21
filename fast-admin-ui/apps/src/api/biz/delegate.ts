@@ -65,6 +65,27 @@ async function deleteDelegate(id: string) {
   return requestClient.delete(`${BaseUrl}/${id}`);
 }
 
+/** 编辑委托单头(仅 created 状态;veriOrgId/checkType/inspeLocation/remarks) */
+async function updateDelegate(data: {
+  checkType?: string;
+  id: string;
+  inspeLocation?: string;
+  remarks?: string;
+  veriOrgId?: string;
+}) {
+  return requestClient.put(BaseUrl, data);
+}
+
+/** 克隆委托单(复制主表+明细生成新单,返回 { id }) */
+async function cloneDelegate(id: string) {
+  return requestClient.post<{ id: string }>(`${BaseUrl}/${id}/clone`);
+}
+
+/** 移除委托单中的器具(仅 created;释放器具占用) */
+async function removeDelegateItems(id: string, meterIds: string[]) {
+  return requestClient.post(`${BaseUrl}/${id}/remove-items`, { meterIds });
+}
+
 /** 受理(meterIds 为空=全部明细) */
 async function acceptDelegate(id: string, meterIds?: string[]) {
   return requestClient.post(`${BaseUrl}/${id}/accept`, { meterIds });
@@ -105,6 +126,7 @@ async function completeDelegate(id: string, items: CompleteItemInput[]) {
 export {
   acceptDelegate,
   assignDelegate,
+  cloneDelegate,
   completeDelegate,
   deleteDelegate,
   getDelegateDetail,
@@ -112,4 +134,6 @@ export {
   getDelegatePage,
   receiveDelegate,
   refuseDelegate,
+  removeDelegateItems,
+  updateDelegate,
 };

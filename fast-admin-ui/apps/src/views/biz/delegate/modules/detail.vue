@@ -25,11 +25,15 @@ import {
 import {
   acceptDelegate,
   assignDelegate,
+  cloneDelegate,
   completeDelegate,
   getDelegateItems,
   receiveDelegate,
   refuseDelegate,
+  removeDelegateItems,
+  updateDelegate,
 } from '#/api/biz/delegate';
+import { getInstitutions } from '#/api/biz/org';
 
 import {
   CONFM_OPTIONS,
@@ -64,6 +68,9 @@ const canComplete = computed(() =>
   ['accepted', 'assigned', 'received'].includes(data.value?.orderStatus ?? ''),
 );
 const canRefuse = computed(() => data.value?.orderStatus !== 'completed');
+// 阶段3:仅「新委托单(created)」可编辑头 / 移除器具;克隆任意状态可用
+const canEdit = computed(() => data.value?.orderStatus === 'created');
+const removable = computed(() => data.value?.orderStatus === 'created');
 
 function tagOf(opts: any[], v?: string) {
   return opts.find((o) => o.value === v);
@@ -73,6 +80,7 @@ function show(v: any) {
 }
 
 const itemColumns = [
+  { title: '器具ID', dataIndex: 'meterId', key: 'meterId', width: 200, ellipsis: true },
   { title: '明细状态', dataIndex: 'detailStatus', key: 'detailStatus', width: 90 },
   { title: '收货', dataIndex: 'receiveStatus', key: 'receiveStatus', width: 80 },
   { title: '确认结论', dataIndex: 'confmConclusion', key: 'confmConclusion', width: 90 },
@@ -80,6 +88,86 @@ const itemColumns = [
   { title: '有效期', dataIndex: 'validDate', key: 'validDate', width: 120 },
   { title: '检校结论原文', dataIndex: 'caliRstText', key: 'caliRstText', ellipsis: true },
 ];
+
+// ---------- 阶段3:编辑委托单头 ----------
+const editOpen = ref(false);
+const institutions = ref<Array<{ id: string; name: string }>>([]);
+const editForm = reactive<{
+  checkType?: string;
+  inspeLocation?: string;
+  remarks?: string;
+  veriOrgId?: string;
+}>({});
+
+async function openEdit() {
+  if (institutions.value.length === 0) {
+    institutions.value = (await getInstitutions().catch(() => [])) || [];
+  }
+  editForm.veriOrgId = data.value?.veriOrgId;
+  editForm.checkType = (data.value as any)?.checkType;
+  editForm.inspeLocation = data.value?.inspeLocation;
+  editForm.remarks = data.value?.remarks;
+  editOpen.value = true;
+}
+
+async function submitEdit() {
+  acting.value = true;
+  try {
+    await updateDelegate({ id: data.value!.id, ...editForm });
+    message.success('编辑成功');
+    editOpen.value = false;
+    onRefresh?.();
+    drawerApi.close();
+  } finally {
+    acting.value = false;
+  }
+}
+
+// ---------- 阶段3:克隆 ----------
+function onClone() {
+  AModal.confirm({
+    title: '克隆委托单',
+    content: '将复制本单的器具明细生成一张新的「新委托单」,是否继续?',
+    onOk: async () => {
+      await cloneDelegate(data.value!.id);
+      message.success('已克隆为新委托单');
+      onRefresh?.();
+      drawerApi.close();
+    },
+  });
+}
+
+// ---------- 阶段3:移除器具(明细勾选) ----------
+const selectedRowKeys = ref<string[]>([]);
+const rowSelection = computed(() =>
+  removable.value
+    ? {
+        selectedRowKeys: selectedRowKeys.value,
+        onChange: (keys: string[]) => (selectedRowKeys.value = keys),
+      }
+    : undefined,
+);
+function onRemoveItems() {
+  const meterIds = items.value
+    .filter((it) => selectedRowKeys.value.includes(it.id))
+    .map((it) => it.meterId!)
+    .filter(Boolean);
+  if (meterIds.length === 0) {
+    message.warning('请先在下方明细中勾选要移除的器具');
+    return;
+  }
+  AModal.confirm({
+    title: '移除器具',
+    content: `将从本委托单移除 ${meterIds.length} 台器具并释放其占用,是否继续?`,
+    onOk: async () => {
+      await removeDelegateItems(data.value!.id, meterIds);
+      message.success('已移除并释放器具');
+      selectedRowKeys.value = [];
+      await reload();
+      onRefresh?.();
+    },
+  });
+}
 
 async function reload() {
   if (!data.value?.id) return;
@@ -175,6 +263,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     data.value = ctx?.record;
     onRefresh = ctx?.onRefresh;
     items.value = [];
+    selectedRowKeys.value = [];
     await reload();
   },
 });
@@ -219,14 +308,29 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <Popconfirm v-if="canRefuse" title="退回该委托单(释放器具)?" @confirm="onRefuse">
         <Button danger :loading="acting">退回</Button>
       </Popconfirm>
+      <!-- 阶段3 操作栏 -->
+      <Button v-if="canEdit" :loading="acting" @click="openEdit">编辑</Button>
+      <Button :loading="acting" @click="onClone">克隆</Button>
     </div>
 
-    <div class="mb-2 mt-2 font-medium">器具明细({{ items.length }})</div>
+    <div class="mb-2 mt-2 flex items-center justify-between">
+      <span class="font-medium">器具明细({{ items.length }})</span>
+      <Button
+        v-if="removable"
+        danger
+        size="small"
+        :disabled="selectedRowKeys.length === 0"
+        @click="onRemoveItems"
+      >
+        移除选中器具{{ selectedRowKeys.length ? `(${selectedRowKeys.length})` : '' }}
+      </Button>
+    </div>
     <Table
       :columns="itemColumns"
       :data-source="items"
       :loading="loading"
       :pagination="false"
+      :row-selection="rowSelection"
       row-key="id"
       size="small"
       :scroll="{ y: 320 }"
@@ -307,6 +411,49 @@ const [Drawer, drawerApi] = useVbenDrawer({
           </template>
         </template>
       </Table>
+    </AModal>
+
+    <!-- 阶段3:编辑委托单头 Modal -->
+    <AModal
+      v-model:open="editOpen"
+      title="编辑委托单"
+      width="520px"
+      :confirm-loading="acting"
+      ok-text="保存"
+      @ok="submitEdit"
+    >
+      <div class="flex flex-col gap-4 py-2">
+        <div class="flex items-center gap-3">
+          <span class="w-24 text-right">检定单位</span>
+          <Select
+            v-model:value="editForm.veriOrgId"
+            :options="institutions"
+            :field-names="{ label: 'name', value: 'id' }"
+            allow-clear
+            show-search
+            option-filter-prop="name"
+            class="flex-1"
+            placeholder="已审核检定机构"
+          />
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-24 text-right">检校类型</span>
+          <Input v-model:value="editForm.checkType" allow-clear class="flex-1" />
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-24 text-right">检定地点</span>
+          <Input v-model:value="editForm.inspeLocation" allow-clear class="flex-1" />
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="w-24 text-right leading-8">备注</span>
+          <Input.TextArea
+            v-model:value="editForm.remarks"
+            :rows="3"
+            allow-clear
+            class="flex-1"
+          />
+        </div>
+      </div>
     </AModal>
   </Drawer>
 </template>
