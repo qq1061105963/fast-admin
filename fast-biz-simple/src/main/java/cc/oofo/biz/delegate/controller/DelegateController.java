@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,6 +18,7 @@ import cc.oofo.biz.delegate.entity.DelegateItem;
 import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCreateDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateUpdateDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.service.DelegateService;
 import cc.oofo.biz.meter.entity.Meter;
@@ -64,6 +66,26 @@ public class DelegateController {
     @PostMapping
     public Rs<Map<String, String>> create(@RequestBody DelegateCreateDto dto) {
         return Rs.ok(Map.of("id", delegateService.create(dto)));
+    }
+
+    /** 编辑委托单(仅新委托单) */
+    @PutMapping
+    public Rs<Void> update(@RequestBody DelegateUpdateDto dto) {
+        delegateService.update(dto);
+        return Rs.ok();
+    }
+
+    /** 克隆委托单(复制主表+明细生成新单;返回 {id}) */
+    @PostMapping(path = "/{id}/clone")
+    public Rs<Map<String, String>> clone(@PathVariable String id) {
+        return Rs.ok(Map.of("id", delegateService.cloneDelegate(id)));
+    }
+
+    /** 移除委托单中的器具(仅新委托单;body.meterIds) */
+    @PostMapping(path = "/{id}/remove-items")
+    public Rs<Void> removeItems(@PathVariable String id, @RequestBody DelegateActionDto dto) {
+        delegateService.removeItems(id, dto.getMeterIds());
+        return Rs.ok();
     }
 
     /** 可委托器具筛选(逾期未检 overdue / 即将到期 expiring / 任意 any) */

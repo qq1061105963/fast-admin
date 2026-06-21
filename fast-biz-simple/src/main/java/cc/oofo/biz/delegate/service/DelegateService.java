@@ -1,6 +1,7 @@
 package cc.oofo.biz.delegate.service;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import cc.oofo.biz.delegate.entity.DelegateItem;
 import cc.oofo.biz.delegate.entity.dto.DelegateActionDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCompleteDto;
 import cc.oofo.biz.delegate.entity.dto.DelegateCreateDto;
+import cc.oofo.biz.delegate.entity.dto.DelegateUpdateDto;
 import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.mapper.DelegateItemMapper;
 import cc.oofo.biz.meter.entity.Meter;
@@ -148,6 +150,63 @@ public class DelegateService extends BaseService<Delegate> {
     public void del(String id) {
         mustGet(id);
         removeById(id);
+    }
+
+    // ==================== 阶段3 操作栏(新委托单) ====================
+
+    /** 编辑委托单 header(仅 created 状态) */
+    public void update(DelegateUpdateDto dto) {
+        Delegate d = mustGet(dto.getId());
+        if (!"created".equals(d.getOrderStatus())) {
+            throw new BizException("仅新委托单可编辑");
+        }
+        update(new UpdateWrapper<Delegate>().eq("id", dto.getId())
+                .set("veri_org_id", dto.getVeriOrgId())
+                .set("check_type", dto.getCheckType())
+                .set("inspe_location", dto.getInspeLocation())
+                .set("remarks", dto.getRemarks()));
+    }
+
+    /** 克隆委托单:复制主表 header + 明细 → 新单(created),占用器具(quote=1) */
+    public String cloneDelegate(String id) {
+        Delegate src = mustGet(id);
+        Delegate d = new Delegate();
+        d.setOrderNo(genOrderNo());
+        d.setClientOrgId(src.getClientOrgId());
+        d.setVeriOrgId(src.getVeriOrgId());
+        d.setCheckType(src.getCheckType());
+        d.setInspeLocation(src.getInspeLocation());
+        d.setRemarks(src.getRemarks());
+        d.setOrderStatus("created");
+        save(d);
+        List<String> meterIds = new ArrayList<>();
+        for (DelegateItem it : items(id)) {
+            DelegateItem ni = new DelegateItem();
+            ni.setDelegateId(d.getId());
+            ni.setMeterId(it.getMeterId());
+            delegateItemMapper.insert(ni);
+            if (it.getMeterId() != null) {
+                meterIds.add(it.getMeterId());
+            }
+        }
+        if (!meterIds.isEmpty()) {
+            meterMapper.update(null, new UpdateWrapper<Meter>().set("quote", 1).in("id", meterIds));
+        }
+        return d.getId();
+    }
+
+    /** 移除委托单中的器具明细(仅 created):删明细 + 释放器具占用(quote=0) */
+    public void removeItems(String id, List<String> meterIds) {
+        Delegate d = mustGet(id);
+        if (!"created".equals(d.getOrderStatus())) {
+            throw new BizException("仅新委托单可移除器具");
+        }
+        if (CollectionUtils.isEmpty(meterIds)) {
+            throw new BizException("请选择要移除的器具");
+        }
+        delegateItemMapper.delete(new QueryWrapper<DelegateItem>()
+                .eq("delegate_id", id).in("meter_id", meterIds));
+        meterMapper.update(null, new UpdateWrapper<Meter>().set("quote", 0).in("id", meterIds));
     }
 
     // ==================== B6 完检流程 ====================
