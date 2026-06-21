@@ -116,4 +116,11 @@ public class MeterController {
         return Rs.ok(meterService.printData(dto.getIds()));
     }
 
+    /** 批量编辑(只改非空字段:项别/种别/用途/ABC/强检判定) */
+    @PostMapping(path = "/batch-update")
+    public Rs<Void> batchUpdate(@RequestBody cc.oofo.biz.meter.entity.dto.MeterBatchEditDto dto) {
+        meterService.batchEdit(dto);
+        return Rs.ok();
+    }
+
 }

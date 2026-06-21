@@ -257,6 +257,39 @@ public class MeterService extends BaseService<Meter> {
         update(new UpdateWrapper<Meter>().set("trans_status", transStatus).in("id", ids));
     }
 
+    /** 批量编辑:只更新非空字段(项别/种别/用途/ABC/强检判定) */
+    public void batchEdit(cc.oofo.biz.meter.entity.dto.MeterBatchEditDto dto) {
+        if (dto.getIds() == null || dto.getIds().isEmpty()) {
+            throw new BizException("未选择器具");
+        }
+        UpdateWrapper<Meter> uw = new UpdateWrapper<Meter>().in("id", dto.getIds());
+        boolean any = false;
+        if (StringUtils.hasText(dto.getCategoryCode())) {
+            uw.set("category_code", dto.getCategoryCode());
+            any = true;
+        }
+        if (StringUtils.hasText(dto.getClassCode())) {
+            uw.set("class_code", dto.getClassCode());
+            any = true;
+        }
+        if (StringUtils.hasText(dto.getUsageCode())) {
+            uw.set("usage_code", dto.getUsageCode());
+            any = true;
+        }
+        if (StringUtils.hasText(dto.getAbcCode())) {
+            uw.set("abc_code", dto.getAbcCode());
+            any = true;
+        }
+        if (StringUtils.hasText(dto.getStrgFlag())) {
+            uw.set("strg_flag", dto.getStrgFlag());
+            any = true;
+        }
+        if (!any) {
+            throw new BizException("未指定要修改的字段");
+        }
+        update(uw);
+    }
+
     /** 打印数据:按选中器具返回证书/标签打印所需字段 */
     public List<MeterPrintVo> printData(List<String> ids) {
         if (ids == null || ids.isEmpty()) {
