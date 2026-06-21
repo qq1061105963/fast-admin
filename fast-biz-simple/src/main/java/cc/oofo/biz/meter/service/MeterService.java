@@ -30,7 +30,9 @@ import cc.oofo.biz.meter.entity.vo.MeterImportVo;
 import cc.oofo.biz.meter.entity.vo.MeterPrintVo;
 import cc.oofo.biz.meter.mapper.MeterCategoryMapper;
 import cc.oofo.biz.meter.mapper.MeterClassMapper;
+import cc.oofo.biz.meter.mapper.MeterMapper;
 import cc.oofo.framework.core.service.BaseService;
+import cc.oofo.utils.context.AuditContextHolder;
 import cc.oofo.framework.excel.ExcelUtil;
 import cc.oofo.framework.excel.ImportResult;
 import cc.oofo.framework.exception.BizException;
@@ -48,6 +50,7 @@ public class MeterService extends BaseService<Meter> {
 
     private final MeterCategoryMapper categoryMapper;
     private final MeterClassMapper classMapper;
+    private final MeterMapper meterMapper;
 
     /** 流转状态/强检判定/ABC 展示值映射(与前端一致) */
     private static final Map<String, String> STATUS_LABEL = Map.ofEntries(
@@ -168,10 +171,18 @@ public class MeterService extends BaseService<Meter> {
     }
 
     /**
-     * 批量导入器具(Excel)。orgId=归属机构(前端传当前机构,可空);
+     * 批量导入器具(Excel)。orgId=归属机构(可空);
+     * 缺省取当前登录用户所属机构(前端无机构上下文时不传 → 否则 org_id=null,使用单位 F1 看不到导入结果)。
      * 默认流转状态 in_use(在用);字典码字段 v1 暂不导入。
      */
     public Map<String, Object> importMeters(MultipartFile file, String orgId) {
+        // 未指定归属机构时,默认归属当前登录用户机构
+        if (!StringUtils.hasText(orgId)) {
+            String userId = AuditContextHolder.getUserIdOrDefault(null);
+            if (StringUtils.hasText(userId)) {
+                orgId = meterMapper.selectUserOrgId(userId);
+            }
+        }
         ImportResult<MeterImportVo> r = ExcelUtil.importData(file, MeterImportVo.class);
         List<MeterImportVo> rows = r.getSuccess();
 
