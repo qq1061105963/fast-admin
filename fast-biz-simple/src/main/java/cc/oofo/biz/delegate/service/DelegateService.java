@@ -25,6 +25,7 @@ import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.mapper.DelegateItemMapper;
 import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.biz.meter.mapper.MeterMapper;
+import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ public class DelegateService extends BaseService<Delegate> {
     private final DelegateItemMapper delegateItemMapper;
     private final MeterMapper meterMapper;
     private final cc.oofo.biz.ecqs.EcqsSyncService ecqsSyncService;
+    private final OrgNameResolver orgNameResolver;
 
     /** 委托单状态(dict:delegate_status) */
     private static final String S_ACCEPTED = "accepted";
@@ -73,7 +75,26 @@ public class DelegateService extends BaseService<Delegate> {
         if (statuses != null) {
             qw.in("order_status", statuses);
         }
-        return page(query.getMPPage(), qw);
+        Page<Delegate> p = page(query.getMPPage(), qw);
+        enrichOrgNames(p.getRecords());
+        return p;
+    }
+
+    /** 列表 join 机构名(委托单位 / 检定单位) */
+    private void enrichOrgNames(List<Delegate> records) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        records.forEach(d -> {
+            ids.add(d.getClientOrgId());
+            ids.add(d.getVeriOrgId());
+        });
+        Map<String, String> names = orgNameResolver.namesByIds(ids);
+        records.forEach(d -> {
+            d.setClientOrgName(names.get(d.getClientOrgId()));
+            d.setVeriOrgName(names.get(d.getVeriOrgId()));
+        });
     }
 
     /** 使用单位发送委托单:created → sent */

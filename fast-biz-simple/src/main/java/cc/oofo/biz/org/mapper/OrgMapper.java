@@ -1,8 +1,10 @@
 package cc.oofo.biz.org.mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
@@ -27,4 +29,13 @@ public interface OrgMapper extends BaseMapper<Org> {
             + "WHERE is_instit = 1 AND audit_status = 'approved' AND is_deleted = 0 "
             + "ORDER BY name")
     List<Org> selectInstitutions();
+
+    /**
+     * 按ID批量取机构 {id, name}(列表 join 名称展示用)。
+     * 跳过 F1:被引用机构(如委托的检定机构)可能不在当前用户数据范围内,否则名称查不全。
+     */
+    @InterceptorIgnore(dataPermission = "true")
+    @Select("<script>SELECT id, name FROM biz_org WHERE id IN "
+            + "<foreach collection='ids' item='i' open='(' separator=',' close=')'>#{i}</foreach></script>")
+    List<Org> selectNamesByIds(@Param("ids") Collection<String> ids);
 }

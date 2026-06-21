@@ -31,6 +31,7 @@ import cc.oofo.biz.meter.entity.vo.MeterPrintVo;
 import cc.oofo.biz.meter.mapper.MeterCategoryMapper;
 import cc.oofo.biz.meter.mapper.MeterClassMapper;
 import cc.oofo.biz.meter.mapper.MeterMapper;
+import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.utils.context.AuditContextHolder;
 import cc.oofo.framework.excel.ExcelUtil;
@@ -51,6 +52,7 @@ public class MeterService extends BaseService<Meter> {
     private final MeterCategoryMapper categoryMapper;
     private final MeterClassMapper classMapper;
     private final MeterMapper meterMapper;
+    private final OrgNameResolver orgNameResolver;
 
     /** 流转状态/强检判定/ABC 展示值映射(与前端一致) */
     private static final Map<String, String> STATUS_LABEL = Map.ofEntries(
@@ -64,7 +66,26 @@ public class MeterService extends BaseService<Meter> {
     private static final Map<String, String> ABC_LABEL = Map.of("1", "A", "2", "B", "3", "C");
 
     public Page<Meter> page(MeterQuery query) {
-        return page(query.getMPPage(), query.getQueryWrapper());
+        Page<Meter> p = page(query.getMPPage(), query.getQueryWrapper());
+        enrichOrgNames(p.getRecords());
+        return p;
+    }
+
+    /** 列表 join 机构名(所属单位 / 检定机构) */
+    private void enrichOrgNames(List<Meter> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        records.forEach(m -> {
+            ids.add(m.getOrgId());
+            ids.add(m.getVeriOrgId());
+        });
+        Map<String, String> names = orgNameResolver.namesByIds(ids);
+        records.forEach(m -> {
+            m.setOrgName(names.get(m.getOrgId()));
+            m.setVeriOrgName(names.get(m.getVeriOrgId()));
+        });
     }
 
     public Meter detail(String id) {

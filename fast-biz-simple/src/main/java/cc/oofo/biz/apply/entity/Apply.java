@@ -2,6 +2,7 @@ package cc.oofo.biz.apply.entity;
 
 import java.util.Date;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -60,5 +61,13 @@ public class Apply extends BaseEntity<Apply> {
 
     /** 发起人 */
     private String originator;
+
+    /** 申请单位名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String applyOrgName;
+
+    /** 检定机构名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String institName;
 
 }

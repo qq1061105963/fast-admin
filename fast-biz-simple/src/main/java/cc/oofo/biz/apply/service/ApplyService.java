@@ -1,9 +1,12 @@
 package cc.oofo.biz.apply.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -16,6 +19,7 @@ import cc.oofo.biz.apply.entity.dto.ApplyAuditDto;
 import cc.oofo.biz.apply.entity.dto.ApplyConfirmDto;
 import cc.oofo.biz.apply.entity.query.ApplyQuery;
 import cc.oofo.biz.apply.mapper.ApplyItemMapper;
+import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
 import lombok.RequiredArgsConstructor;
@@ -31,9 +35,29 @@ import lombok.RequiredArgsConstructor;
 public class ApplyService extends BaseService<Apply> {
 
     private final ApplyItemMapper applyItemMapper;
+    private final OrgNameResolver orgNameResolver;
 
     public Page<Apply> page(ApplyQuery query) {
-        return page(query.getMPPage(), query.getQueryWrapper());
+        Page<Apply> p = page(query.getMPPage(), query.getQueryWrapper());
+        enrichOrgNames(p.getRecords());
+        return p;
+    }
+
+    /** 列表 join 机构名(申请单位 / 检定机构) */
+    private void enrichOrgNames(List<Apply> records) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        records.forEach(a -> {
+            ids.add(a.getApplyOrgId());
+            ids.add(a.getInstitId());
+        });
+        Map<String, String> names = orgNameResolver.namesByIds(ids);
+        records.forEach(a -> {
+            a.setApplyOrgName(names.get(a.getApplyOrgId()));
+            a.setInstitName(names.get(a.getInstitId()));
+        });
     }
 
     public Apply detail(String id) {

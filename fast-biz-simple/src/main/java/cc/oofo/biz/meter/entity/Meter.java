@@ -2,6 +2,7 @@ package cc.oofo.biz.meter.entity;
 
 import java.util.Date;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -135,5 +136,13 @@ public class Meter extends BaseEntity<Meter> {
 
     /** 数据来源 */
     private String whereFrom;
+
+    /** 所属单位名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String orgName;
+
+    /** 检定机构名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String veriOrgName;
 
 }

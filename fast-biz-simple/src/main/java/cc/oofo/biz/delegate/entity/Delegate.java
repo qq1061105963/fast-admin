@@ -2,6 +2,7 @@ package cc.oofo.biz.delegate.entity;
 
 import java.util.Date;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -72,5 +73,13 @@ public class Delegate extends BaseEntity<Delegate> {
 
     /** 退回原因 */
     private String refuseReason;
+
+    /** 委托单位名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String clientOrgName;
+
+    /** 检定单位名称(列表展示,非持久) */
+    @TableField(exist = false)
+    private String veriOrgName;
 
 }
