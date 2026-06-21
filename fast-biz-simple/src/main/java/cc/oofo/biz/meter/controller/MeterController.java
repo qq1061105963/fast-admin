@@ -7,14 +7,21 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 
 import cc.oofo.biz.meter.entity.Meter;
+import cc.oofo.biz.meter.entity.dto.MeterBatchDto;
 import cc.oofo.biz.meter.entity.dto.MeterSaveDto;
 import cc.oofo.biz.meter.entity.query.MeterQuery;
 import cc.oofo.biz.meter.entity.vo.MeterExportVo;
+import cc.oofo.biz.meter.entity.vo.MeterImportVo;
+import cc.oofo.biz.meter.entity.vo.MeterPrintVo;
 import cc.oofo.biz.meter.service.MeterService;
 import cc.oofo.framework.excel.ExcelUtil;
 import cc.oofo.framework.web.response.Ps;
@@ -52,6 +59,19 @@ public class MeterController {
         ExcelUtil.export(response, "器具台账", MeterExportVo.class, meterService.export(query));
     }
 
+    /** 下载导入模板 */
+    @GetMapping(path = "/import-template")
+    public void importTemplate(HttpServletResponse response) {
+        ExcelUtil.exportTemplate(response, "器具导入模板", MeterImportVo.class);
+    }
+
+    /** 批量导入器具(Excel);orgId=归属机构(前端传当前机构,可空) */
+    @PostMapping(path = "/import")
+    public Rs<Map<String, Object>> importExcel(@RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) String orgId) {
+        return Rs.ok(meterService.importMeters(file, orgId));
+    }
+
     /** 详情 */
     @GetMapping(path = "/{id}")
     public Rs<Meter> detail(@PathVariable String id) {
@@ -74,6 +94,26 @@ public class MeterController {
     public Rs<Void> del(@PathVariable String id) {
         meterService.del(id);
         return Rs.ok();
+    }
+
+    /** 批量删除 */
+    @PostMapping(path = "/batch-delete")
+    public Rs<Void> batchDelete(@RequestBody MeterBatchDto dto) {
+        meterService.batchDelete(dto.getIds());
+        return Rs.ok();
+    }
+
+    /** 批量修改流转状态 */
+    @PostMapping(path = "/batch-status")
+    public Rs<Void> batchStatus(@RequestBody MeterBatchDto dto) {
+        meterService.batchUpdateStatus(dto.getIds(), dto.getTransStatus());
+        return Rs.ok();
+    }
+
+    /** 打印数据(选中器具的证书/标签打印字段;前端渲染打印) */
+    @PostMapping(path = "/print")
+    public Rs<List<MeterPrintVo>> print(@RequestBody MeterBatchDto dto) {
+        return Rs.ok(meterService.printData(dto.getIds()));
     }
 
 }

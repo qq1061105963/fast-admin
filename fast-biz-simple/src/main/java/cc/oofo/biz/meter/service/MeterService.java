@@ -1,15 +1,23 @@
 package cc.oofo.biz.meter.service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import org.springframework.util.StringUtils;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import cc.oofo.biz.meter.entity.Meter;
@@ -18,9 +26,13 @@ import cc.oofo.biz.meter.entity.MeterClass;
 import cc.oofo.biz.meter.entity.dto.MeterSaveDto;
 import cc.oofo.biz.meter.entity.query.MeterQuery;
 import cc.oofo.biz.meter.entity.vo.MeterExportVo;
+import cc.oofo.biz.meter.entity.vo.MeterImportVo;
+import cc.oofo.biz.meter.entity.vo.MeterPrintVo;
 import cc.oofo.biz.meter.mapper.MeterCategoryMapper;
 import cc.oofo.biz.meter.mapper.MeterClassMapper;
 import cc.oofo.framework.core.service.BaseService;
+import cc.oofo.framework.excel.ExcelUtil;
+import cc.oofo.framework.excel.ImportResult;
 import cc.oofo.framework.exception.BizException;
 import lombok.RequiredArgsConstructor;
 
@@ -153,6 +165,117 @@ public class MeterService extends BaseService<Meter> {
     private List<Map<String, Object>> groupCount(String column) {
         return getBaseMapper().selectMaps(new QueryWrapper<Meter>()
                 .select(column + " AS k, COUNT(*) AS cnt").groupBy(column).orderByDesc("cnt"));
+    }
+
+    /**
+     * 批量导入器具(Excel)。orgId=归属机构(前端传当前机构,可空);
+     * 默认流转状态 in_use(在用);字典码字段 v1 暂不导入。
+     */
+    public Map<String, Object> importMeters(MultipartFile file, String orgId) {
+        ImportResult<MeterImportVo> r = ExcelUtil.importData(file, MeterImportVo.class);
+        List<MeterImportVo> rows = r.getSuccess();
+
+        // 字典反查:中文 → 码
+        Map<String, String> statusRev = new HashMap<>();
+        STATUS_LABEL.forEach((k, v) -> statusRev.put(v, k));
+        Map<String, String> catRev = categoryMapper.selectList(null).stream()
+                .collect(Collectors.toMap(MeterCategory::getName, MeterCategory::getCode, (a, b) -> a));
+        Map<String, String> clsRev = classMapper.selectList(null).stream()
+                .collect(Collectors.toMap(MeterClass::getName, MeterClass::getCode, (a, b) -> a));
+
+        // 去重:查库内已存在的自编号(同机构),+ 批内去重
+        Set<String> importDev = rows.stream().map(MeterImportVo::getDevCode)
+                .filter(StringUtils::hasText).collect(Collectors.toSet());
+        Set<String> existing = new HashSet<>();
+        if (!importDev.isEmpty()) {
+            QueryWrapper<Meter> qw = new QueryWrapper<Meter>().select("dev_code").in("dev_code", importDev);
+            if (StringUtils.hasText(orgId)) {
+                qw.eq("org_id", orgId);
+            }
+            existing = list(qw).stream().map(Meter::getDevCode).filter(StringUtils::hasText)
+                    .collect(Collectors.toSet());
+        }
+
+        List<Meter> toSave = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> skipped = new ArrayList<>();
+        for (MeterImportVo vo : rows) {
+            String dev = vo.getDevCode();
+            if (StringUtils.hasText(dev) && (existing.contains(dev) || !seen.add(dev))) {
+                skipped.add(Map.of("devCode", dev, "name", vo.getName() == null ? "" : vo.getName(),
+                        "reason", "自编号已存在,跳过"));
+                continue;
+            }
+            Meter m = new Meter();
+            m.setName(vo.getName());
+            m.setModel(vo.getModel());
+            m.setDevCode(dev);
+            m.setFacCode(vo.getFacCode());
+            m.setFacName(vo.getFacName());
+            m.setMeaRange(vo.getMeaRange());
+            m.setAccuracy(vo.getAccuracy());
+            if (StringUtils.hasText(vo.getCategoryName())) {
+                m.setCategoryCode(catRev.get(vo.getCategoryName()));
+            }
+            if (StringUtils.hasText(vo.getClassName())) {
+                m.setClassCode(clsRev.get(vo.getClassName()));
+            }
+            m.setTransStatus(StringUtils.hasText(vo.getStatusName())
+                    ? statusRev.getOrDefault(vo.getStatusName(), "in_use") : "in_use");
+            m.setOrgId(orgId);
+            toSave.add(m);
+        }
+        if (!toSave.isEmpty()) {
+            saveBatch(toSave);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("total", r.getTotalRows());
+        res.put("success", toSave.size());
+        res.put("skipped", skipped.size());
+        res.put("fail", r.getErrorCount());
+        res.put("skippedDetail", skipped);
+        res.put("errors", r.getErrors());
+        return res;
+    }
+
+    /** 批量逻辑删除 */
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BizException("未选择器具");
+        }
+        removeByIds(ids);
+    }
+
+    /** 批量修改流转状态 */
+    public void batchUpdateStatus(List<String> ids, String transStatus) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BizException("未选择器具");
+        }
+        if (!StringUtils.hasText(transStatus)) {
+            throw new BizException("目标状态不能为空");
+        }
+        update(new UpdateWrapper<Meter>().set("trans_status", transStatus).in("id", ids));
+    }
+
+    /** 打印数据:按选中器具返回证书/标签打印所需字段 */
+    public List<MeterPrintVo> printData(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BizException("未选择器具");
+        }
+        return listByIds(ids).stream().map(m -> {
+            MeterPrintVo v = new MeterPrintVo();
+            v.setMetCode(m.getMetCode());
+            v.setDevCode(m.getDevCode());
+            v.setName(m.getName());
+            v.setModel(m.getModel());
+            v.setMeaRange(m.getMeaRange());
+            v.setAccuracy(m.getAccuracy());
+            v.setFacName(m.getFacName());
+            v.setCertiNo(m.getCertiNo());
+            v.setConfmConclusion(m.getConfmConclusion());
+            v.setValidDate(m.getValidDate());
+            return v;
+        }).toList();
     }
 
 }
