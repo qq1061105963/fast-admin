@@ -22,10 +22,15 @@ import {
   Upload,
 } from 'ant-design-vue';
 
+import type { BizCertApi } from '#/api/biz/cert';
+
 import {
   addCert,
+  deleteCert,
+  listCertByMeter,
   uploadCertFile,
 } from '#/api/biz/cert';
+import { getInstitutions } from '#/api/biz/org';
 import {
   addMeter,
   getMeterCategories,
@@ -47,8 +52,12 @@ const dictMap = reactive<Record<string, Array<{ dictLabel: string; dictValue: st
 // 项别/种别(独立业务表,级联)
 const categories = ref<Array<{ code: string; name: string }>>([]);
 const allClasses = ref<Array<{ categoryCode: string; code: string; name: string }>>([]);
-// 待上传证书文件(新增时)
+// 计划送检机构(已审核检定机构)
+const institutions = ref<Array<{ id: string; name: string }>>([]);
+// 证书:待上传文件 + (编辑时)已有证书 + 待删除已有证书id
 const certFiles = ref<File[]>([]);
+const existingCerts = ref<BizCertApi.BizCert[]>([]);
+const removedCertIds = ref<string[]>([]);
 
 const getTitle = computed(() => (editId.value ? '编辑器具' : '新增器具'));
 const notFirst = computed(() => form.isFirstIdentify === 1);
@@ -105,6 +114,9 @@ async function loadOptions() {
     allClasses.value.length === 0
       ? getMeterClasses().then((d) => (allClasses.value = d || [])).catch(() => {})
       : Promise.resolve(),
+    institutions.value.length === 0
+      ? getInstitutions().then((d) => (institutions.value = d || [])).catch(() => {})
+      : Promise.resolve(),
   ]);
 }
 
@@ -116,6 +128,8 @@ function onCategoryChange() {
 function resetForm(data?: BizMeterApi.BizMeter | null) {
   Object.keys(form).forEach((k) => delete form[k]);
   certFiles.value = [];
+  existingCerts.value = [];
+  removedCertIds.value = [];
   if (data) Object.assign(form, data);
   if (form.transStatus === undefined) form.transStatus = 'pending_accept';
   if (form.isCompulsoryMeter === undefined) form.isCompulsoryMeter = false;
@@ -156,6 +170,15 @@ const [Drawer, drawerApi] = useVbenDrawer({
       delete payload.isFirstIdentify;
       if (editId.value) {
         await updateMeter({ ...payload, id: editId.value });
+        // 证书:删除移除的 + 上传新增的
+        for (const cid of removedCertIds.value) {
+          try {
+            await deleteCert(cid);
+          } catch {
+            /* ignore */
+          }
+        }
+        if (certFiles.value.length > 0) await uploadCerts(editId.value);
       } else {
         const res = await addMeter(payload as Omit<BizMeterApi.BizMeter, 'id'>);
         const newId = res?.id;
@@ -176,8 +199,22 @@ const [Drawer, drawerApi] = useVbenDrawer({
     editId.value = data?.id;
     resetForm(data);
     activeKeys.value = ['base', 'manage', 'trace', 'cert'];
+    // 编辑:加载已有证书
+    if (editId.value) {
+      try {
+        existingCerts.value = (await listCertByMeter(editId.value)) || [];
+      } catch {
+        existingCerts.value = [];
+      }
+    }
   },
 });
+
+/** 移除一个已有证书(标记待删,提交时删) */
+function removeExistingCert(cert: BizCertApi.BizCert) {
+  if (cert.id) removedCertIds.value.push(cert.id);
+  existingCerts.value = existingCerts.value.filter((c) => c.id !== cert.id);
+}
 
 function isShown(f: FormField) {
   if ((f.field === 'validDate' || f.field === 'veriMonths') && !notFirst.value) {
@@ -272,13 +309,35 @@ function removeCert(file: any) {
                   show-search
                   option-filter-prop="dictLabel"
                 />
+                <!-- 计划送检机构(已审核检定机构) -->
+                <Select
+                  v-else-if="f.type === 'institution'"
+                  v-model:value="form.veriOrgId"
+                  :options="institutions"
+                  :field-names="{ label: 'name', value: 'id' }"
+                  allow-clear
+                  show-search
+                  option-filter-prop="name"
+                />
               </FormItem>
             </template>
           </div>
         </CollapsePanel>
 
-        <!-- 证书上传(仅新增;编辑请在"器具证书"页/操作栏管理) -->
-        <CollapsePanel v-if="!editId" key="cert" header="证书上传">
+        <!-- 证书(新增/编辑均可;参考老系统建档证书) -->
+        <CollapsePanel key="cert" header="证书">
+          <!-- 编辑时:已有证书列表(可移除) -->
+          <div v-if="editId && existingCerts.length > 0" class="mb-3">
+            <div class="mb-1 text-sm font-medium">已有证书</div>
+            <div
+              v-for="c in existingCerts"
+              :key="c.id"
+              class="flex items-center justify-between rounded border px-3 py-1.5 text-sm"
+            >
+              <span class="truncate">{{ c.fileName }}</span>
+              <a class="text-red-500" @click="removeExistingCert(c)">移除</a>
+            </div>
+          </div>
           <Upload
             :before-upload="beforeCert"
             :file-list="certFiles as any"
@@ -289,7 +348,7 @@ function removeCert(file: any) {
             <Button>选择证书文件</Button>
           </Upload>
           <div class="text-muted-foreground mt-2 text-xs">
-            保存器具后自动上传并关联(存入 sys_file,bizType=meter_cert)。
+            保存后自动上传并关联(存入 sys_file,bizType=meter_cert);一器具可多证书。
           </div>
         </CollapsePanel>
       </Collapse>

@@ -112,4 +112,20 @@ async function deleteOrg(id: string) {
   return requestClient.delete(`${BaseUrl}/${id}`);
 }
 
-export { addOrg, deleteOrg, getOrgList, getOrgPage, updateOrg };
+/**
+ * 已审核通过的检定机构列表(供"计划送检机构"选择,不受数据权限限制)
+ */
+async function getInstitutions() {
+  return requestClient.get<Array<{ id: string; name: string; orgCode?: string }>>(
+    `${BaseUrl}/institutions`,
+  );
+}
+
+export {
+  addOrg,
+  deleteOrg,
+  getInstitutions,
+  getOrgList,
+  getOrgPage,
+  updateOrg,
+};

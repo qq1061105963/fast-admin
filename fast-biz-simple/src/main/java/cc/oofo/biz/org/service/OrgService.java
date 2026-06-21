@@ -33,6 +33,11 @@ public class OrgService extends BaseService<Org> {
         return list(query.getQueryWrapper());
     }
 
+    /** 已审核通过的检定机构列表(不受数据权限限制) */
+    public List<Org> institutions() {
+        return ((cc.oofo.biz.org.mapper.OrgMapper) baseMapper).selectInstitutions();
+    }
+
     public void add(OrgSaveDto dto) {
         Org entity = new Org();
         BeanUtils.copyProperties(dto, entity);

@@ -44,6 +44,12 @@ public class OrgController {
         return Rs.ok(orgService.list(query));
     }
 
+    /** 已审核通过的检定机构(供"计划送检机构"选择,不受数据权限限制) */
+    @GetMapping(path = "/institutions")
+    public Rs<List<Org>> institutions() {
+        return Rs.ok(orgService.institutions());
+    }
+
     @PostMapping
     public Rs<Void> add(@RequestBody OrgSaveDto dto) {
         orgService.add(dto);

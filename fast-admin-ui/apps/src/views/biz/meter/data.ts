@@ -137,7 +137,15 @@ export function useColumns(
 export interface FormField {
   field: keyof BizMeterApi.BizMeter | 'isFirstIdentify';
   label: string;
-  type: 'category' | 'class' | 'date' | 'dict' | 'input' | 'number' | 'select';
+  type:
+    | 'category'
+    | 'class'
+    | 'date'
+    | 'dict'
+    | 'input'
+    | 'institution'
+    | 'number'
+    | 'select';
   required?: boolean;
   dictType?: string;
   options?: Array<{ label: string; value: any }>;
@@ -164,6 +172,7 @@ export const FORM_SECTIONS: FormSection[] = [
       { field: 'accuracy', label: '准确度等级', type: 'input', required: true },
       { field: 'facCode', label: '出厂编号', type: 'input', required: true, help: '不能含汉字/空格' },
       { field: 'facName', label: '制造厂商', type: 'input', required: true },
+      { field: 'prodPlace', label: '生产属地类别', type: 'dict', dictType: 'production_locale', required: true },
     ],
   },
   {
@@ -181,7 +190,7 @@ export const FORM_SECTIONS: FormSection[] = [
       { field: 'useDept', label: '使用部门', type: 'input' },
       { field: 'owner', label: '使用人', type: 'input' },
       { field: 'ownerPhone', label: '使用人电话', type: 'input' },
-      { field: 'veriOrgId', label: '计划送检机构', type: 'input', help: '机构KSUID' },
+      { field: 'veriOrgId', label: '计划送检机构', type: 'institution', help: '系统内已审核通过的检定机构' },
     ],
   },
   {

@@ -7,12 +7,16 @@ import { useVbenDrawer } from '@vben/common-ui';
 
 import { Descriptions, DescriptionsItem, Tag } from 'ant-design-vue';
 
+import type { BizCertApi } from '#/api/biz/cert';
+
+import { downloadSysFile, listCertByMeter } from '#/api/biz/cert';
 import { getMeterCategories, getMeterClasses } from '#/api/biz/meter';
 import { listDictDataByType } from '#/api/system/dict';
 
 import { STRG_FLAG_OPTIONS, TRANS_STATUS_OPTIONS } from '../data';
 
 const data = ref<BizMeterApi.BizMeter>();
+const certs = ref<BizCertApi.BizCert[]>([]);
 // 各分类字典 value->label 缓存
 const dictMaps = ref<Record<string, Record<string, string>>>({});
 // 项别/种别(独立业务表)code->name
@@ -49,11 +53,34 @@ function show(v: any) {
   return v === null || v === undefined || v === '' ? '-' : v;
 }
 
+async function downloadCert(c: BizCertApi.BizCert) {
+  if (!c.fileId) return;
+  try {
+    const blob = (await downloadSysFile(c.fileId)) as unknown as Blob;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = c.fileName || '证书';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch {
+    /* 全局拦截已提示 */
+  }
+}
+
 const [Drawer, drawerApi] = useVbenDrawer({
   footer: false,
   async onOpenChange(isOpen) {
     if (!isOpen) return;
     data.value = drawerApi.getData<BizMeterApi.BizMeter>();
+    certs.value = [];
+    if (data.value?.id) {
+      listCertByMeter(data.value.id)
+        .then((d) => (certs.value = d || []))
+        .catch(() => {});
+    }
     if (Object.keys(dictMaps.value).length === 0) {
       await Promise.all([
         ...DICTS.map(async (t) => {
@@ -135,5 +162,22 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <DescriptionsItem label="数据来源">{{ show(data.whereFrom) }}</DescriptionsItem>
       <DescriptionsItem label="创建时间">{{ show(data.createdAt) }}</DescriptionsItem>
     </Descriptions>
+
+    <!-- 证书 -->
+    <div class="mt-4">
+      <div class="mb-2 font-medium">证书({{ certs.length }})</div>
+      <div
+        v-for="c in certs"
+        :key="c.id"
+        class="flex items-center justify-between rounded border px-3 py-1.5 text-sm"
+      >
+        <span class="truncate">{{ c.fileName }}</span>
+        <a v-if="c.fileId" @click="downloadCert(c)">下载</a>
+        <span v-else class="text-muted-foreground text-xs">文件待搬运</span>
+      </div>
+      <div v-if="certs.length === 0" class="text-muted-foreground text-sm">
+        暂无证书
+      </div>
+    </div>
   </Drawer>
 </template>
