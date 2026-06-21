@@ -9,12 +9,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.biz.meter.entity.dto.MeterSaveDto;
 import cc.oofo.biz.meter.entity.query.MeterQuery;
+import cc.oofo.biz.meter.entity.vo.MeterExportVo;
 import cc.oofo.biz.meter.service.MeterService;
+import cc.oofo.framework.excel.ExcelUtil;
 import cc.oofo.framework.web.response.Ps;
 import cc.oofo.framework.web.response.Rs;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -33,6 +38,18 @@ public class MeterController {
     @GetMapping
     public Ps<Meter> page(MeterQuery query) {
         return Ps.ok(meterService.page(query));
+    }
+
+    /** 台账统计(F1 范围内:总数+流转状态/强检判定/项别分布) */
+    @GetMapping(path = "/stat")
+    public Rs<Map<String, Object>> stat() {
+        return Rs.ok(meterService.stat());
+    }
+
+    /** 导出 Excel(按查询条件 + F1 范围) */
+    @GetMapping(path = "/export")
+    public void export(HttpServletResponse response, MeterQuery query) {
+        ExcelUtil.export(response, "器具台账", MeterExportVo.class, meterService.export(query));
     }
 
     /** 详情 */

@@ -73,6 +73,25 @@ async function getMeterClasses(categoryCode?: string) {
   );
 }
 
+/** 台账统计(F1 范围内) */
+async function getMeterStat() {
+  return requestClient.get<{
+    total: number;
+    byStatus: Array<{ count: number; label: string }>;
+    byStrg: Array<{ count: number; label: string }>;
+    byCategory: Array<{ count: number; label: string }>;
+  }>('/biz/meter/stat');
+}
+
+/** 导出 Excel(按当前查询条件 + F1 范围),返回 Blob */
+async function exportMeter(params: Recordable<any>) {
+  return requestClient.get<Blob>('/biz/meter/export', {
+    params,
+    responseReturn: 'body',
+    responseType: 'blob',
+  });
+}
+
 /** 更新器具 */
 async function updateMeter(data: Partial<BizMeterApi.BizMeter> & { id: string }) {
   return requestClient.put(BaseUrl, data);
@@ -86,9 +105,11 @@ async function deleteMeter(id: string) {
 export {
   addMeter,
   deleteMeter,
+  exportMeter,
   getMeterCategories,
   getMeterClasses,
   getMeterDetail,
   getMeterPage,
+  getMeterStat,
   updateMeter,
 };
