@@ -25,13 +25,19 @@ export const STRG_FLAG_OPTIONS = [
   { color: 'default', label: '非强检', value: 'non_compulsory' },
 ];
 
-const BOOL_OPTIONS = [
+export const BOOL_OPTIONS = [
   { label: '是', value: true },
   { label: '否', value: false },
 ];
 
-/** 字典 ApiSelect 通用配置 */
-function dictSelect(dictType: string) {
+/** 检定/校准周期(月)— 老系统固定档位 */
+export const VERI_MONTHS_OPTIONS = [0, 3, 6, 12, 24, 36, 60, 120].map((v) => ({
+  label: String(v),
+  value: v,
+}));
+
+/** 字典 ApiSelect 通用配置(供搜索/表单) */
+export function dictSelect(dictType: string) {
   return {
     component: 'ApiSelect' as const,
     componentProps: {
@@ -44,7 +50,7 @@ function dictSelect(dictType: string) {
   };
 }
 
-/** 搜索表单 */
+/** 搜索表单(对齐老器具查询常用条件) */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
     { component: 'Input', fieldName: 'metCode', label: '器具编码',
@@ -59,25 +65,39 @@ export function useGridFormSchema(): VbenFormSchema[] {
   ];
 }
 
-/** 表格列 */
+/**
+ * 表格列(默认展示字段参考老系统器具查询模块,重新规划列宽)。
+ * 默认列:自编号/名称(点击详情)/规格型号/测量范围/ABC/用途/强检判定/流转状态/有效期 + 操作。
+ */
 export function useColumns(
   onActionClick?: OnActionClickFn<BizMeterApi.BizMeter>,
 ): VxeTableGridOptions<BizMeterApi.BizMeter>['columns'] {
   return [
-    { field: 'metCode', title: '器具编码', width: 160, fixed: 'left' },
-    { field: 'name', title: '器具名称', minWidth: 160, showOverflow: 'tooltip' },
-    { field: 'model', title: '型号', width: 120, showOverflow: 'tooltip' },
-    { field: 'meaRange', title: '测量范围', width: 120, showOverflow: 'tooltip' },
+    { type: 'checkbox', width: 44, fixed: 'left' },
+    { field: 'devCode', title: '自编号', width: 130, fixed: 'left' },
     {
-      cellRender: { name: 'CellTag', options: TRANS_STATUS_OPTIONS },
-      field: 'transStatus', title: '流转状态', width: 100,
+      // 点击器具名称查看详情(由 list.vue 的 cellClick 事件处理,className 提示可点)
+      field: 'name',
+      title: '器具名称',
+      minWidth: 160,
+      fixed: 'left',
+      showOverflow: 'tooltip',
+      className: 'text-primary cursor-pointer',
     },
+    { field: 'model', title: '规格型号', width: 130, showOverflow: 'tooltip' },
+    { field: 'meaRange', title: '测量范围', width: 130, showOverflow: 'tooltip' },
+    { field: 'accuracy', title: '准确度', width: 110, showOverflow: 'tooltip' },
+    { field: 'abcCode', title: 'ABC', width: 70 },
+    { field: 'usageCode', title: '用途', width: 90 },
     {
       cellRender: { name: 'CellTag', options: STRG_FLAG_OPTIONS },
       field: 'strgFlag', title: '强检判定', width: 100,
     },
-    { field: 'facName', title: '生产单位', width: 140, showOverflow: 'tooltip' },
-    { field: 'validDate', title: '有效期', width: 160 },
+    {
+      cellRender: { name: 'CellTag', options: TRANS_STATUS_OPTIONS },
+      field: 'transStatus', title: '流转状态', width: 100,
+    },
+    { field: 'validDate', title: '有效期', width: 120 },
     {
       align: 'right',
       cellRender: {
@@ -85,67 +105,82 @@ export function useColumns(
         name: 'CellOperation',
         options: [
           { code: 'detail', text: '详情' },
+          { code: 'cert', text: '证书' },
           { code: 'edit', authCode: 'biz:meter:edit' },
           { code: 'delete', authCode: 'biz:meter:delete' },
         ],
       },
       field: 'operation', fixed: 'right', headerAlign: 'center',
-      showOverflow: false, title: '操作', width: 180,
+      showOverflow: false, title: '操作', width: 200,
     },
   ];
 }
 
-/** 单位性质标志位用 ←→ 详情/表单共享(此处复用 nature 思路简化为单布尔) */
-function divider(title: string): VbenFormSchema {
-  return {
-    component: 'Divider',
-    fieldName: `_d_${title}`,
-    label: '',
-    formItemClass: 'col-span-2 !mb-0',
-    renderComponentContent: () => ({ default: () => title }),
-  } as VbenFormSchema;
+/**
+ * 建档表单分区字段配置(参考老系统器具建档:器具信息/管理信息/溯源信息 三版块)。
+ * required 为必填;form.vue 渲染为可折叠版块。字典项 dictType 走 ApiSelect。
+ */
+export interface FormField {
+  field: keyof BizMeterApi.BizMeter | 'isFirstIdentify';
+  label: string;
+  type: 'date' | 'dict' | 'input' | 'number' | 'select';
+  required?: boolean;
+  dictType?: string;
+  options?: Array<{ label: string; value: any }>;
+  help?: string;
+  /** 仅"非首次检定"时必填(有效期/周期联动) */
+  requiredWhenNotFirst?: boolean;
 }
 
-/** 新增/编辑表单 */
-export function useSchema(): VbenFormSchema[] {
-  return [
-    divider('基本信息'),
-    { component: 'Input', fieldName: 'name', label: '器具名称',
-      formItemClass: 'col-span-2', rules: 'required' },
-    { component: 'Input', fieldName: 'metCode', label: '器具编码' },
-    { component: 'Input', fieldName: 'devCode', label: '设备编号' },
-    { component: 'Input', fieldName: 'facCode', label: '出厂编号' },
-    { component: 'Input', fieldName: 'model', label: '型号' },
-    { component: 'Input', fieldName: 'meaRange', label: '测量范围' },
-    { component: 'Input', fieldName: 'accuracy', label: '准确度' },
-    { component: 'Input', fieldName: 'facName', label: '生产单位' },
-
-    divider('分类'),
-    { ...dictSelect('meter_category'), fieldName: 'categoryCode', label: '器具项别' },
-    { ...dictSelect('meter_class'), fieldName: 'classCode', label: '器具种别' },
-    { ...dictSelect('abc_manage_code'), fieldName: 'abcCode', label: 'ABC管理码' },
-    { ...dictSelect('meter_major'), fieldName: 'profCode', label: '器具专业' },
-    { ...dictSelect('meter_usage'), fieldName: 'usageCode', label: '器具用途' },
-
-    divider('状态/检定'),
-    { component: 'Select', fieldName: 'transStatus', label: '流转状态',
-      componentProps: { allowClear: true, options: TRANS_STATUS_OPTIONS }, defaultValue: 'pending_accept' },
-    { component: 'Select', fieldName: 'strgFlag', label: '强检判定',
-      componentProps: { allowClear: true, options: STRG_FLAG_OPTIONS }, defaultValue: 'unconfirmed' },
-    { component: 'RadioGroup', fieldName: 'isCompulsoryMeter', label: '是否强检器具',
-      componentProps: { buttonStyle: 'solid', optionType: 'button', options: BOOL_OPTIONS }, defaultValue: false },
-    { ...dictSelect('trace_method'), fieldName: 'tracedWay', label: '溯源方式' },
-    { ...dictSelect('verify_conclusion'), fieldName: 'confmConclusion', label: '确认结论' },
-    { component: 'InputNumber', fieldName: 'veriMonths', label: '检定周期(月)',
-      componentProps: { class: 'w-full', min: 0, precision: 0 } },
-    { component: 'DatePicker', fieldName: 'validDate', label: '有效期',
-      componentProps: { class: 'w-full', valueFormat: 'YYYY-MM-DD' } },
-    { component: 'Input', fieldName: 'certiNo', label: '证书编号' },
-
-    divider('其他'),
-    { component: 'Input', fieldName: 'owner', label: '持有人' },
-    { component: 'Input', fieldName: 'ownerPhone', label: '持有人电话' },
-    { component: 'Input', fieldName: 'manageDept', label: '管理部门' },
-    { component: 'Input', fieldName: 'useDept', label: '使用部门' },
-  ];
+export interface FormSection {
+  key: string;
+  title: string;
+  fields: FormField[];
 }
+
+export const FORM_SECTIONS: FormSection[] = [
+  {
+    key: 'base',
+    title: '器具信息',
+    fields: [
+      { field: 'devCode', label: '器具编号', type: 'input', required: true },
+      { field: 'name', label: '器具名称', type: 'input', required: true },
+      { field: 'model', label: '规格型号', type: 'input', required: true },
+      { field: 'meaRange', label: '测量范围', type: 'input', required: true },
+      { field: 'accuracy', label: '准确度等级', type: 'input', required: true },
+      { field: 'facCode', label: '出厂编号', type: 'input', required: true, help: '不能含汉字/空格' },
+      { field: 'facName', label: '制造厂商', type: 'input', required: true },
+    ],
+  },
+  {
+    key: 'manage',
+    title: '管理信息',
+    fields: [
+      { field: 'abcCode', label: 'ABC管理码', type: 'dict', dictType: 'abc_manage_code', required: true },
+      { field: 'categoryCode', label: '器具项别', type: 'dict', dictType: 'meter_category', required: true },
+      { field: 'classCode', label: '器具种别', type: 'dict', dictType: 'meter_class', required: true },
+      { field: 'profCode', label: '专业分类', type: 'dict', dictType: 'meter_major', required: true },
+      { field: 'usageCode', label: '用途', type: 'dict', dictType: 'meter_usage', required: true },
+      { field: 'transStatus', label: '器具状态', type: 'select', options: TRANS_STATUS_OPTIONS, required: true },
+      { field: 'isCompulsoryMeter', label: '是否强检', type: 'select', options: BOOL_OPTIONS },
+      { field: 'manageDept', label: '管理部门', type: 'input' },
+      { field: 'useDept', label: '使用部门', type: 'input' },
+      { field: 'owner', label: '使用人', type: 'input' },
+      { field: 'ownerPhone', label: '使用人电话', type: 'input' },
+      { field: 'veriOrgId', label: '计划送检机构', type: 'input', help: '机构KSUID' },
+    ],
+  },
+  {
+    key: 'trace',
+    title: '溯源信息',
+    fields: [
+      { field: 'tracedWay', label: '溯源方式', type: 'dict', dictType: 'trace_method', required: true },
+      { field: 'certiNo', label: '证书编号', type: 'input' },
+      { field: 'isFirstIdentify', label: '是否首次检定', type: 'select',
+        options: [{ label: '首次检定', value: 0 }, { label: '非首次检定', value: 1 }], required: true },
+      { field: 'veriMonths', label: '检定/校准周期(月)', type: 'select', options: VERI_MONTHS_OPTIONS, requiredWhenNotFirst: true },
+      { field: 'validDate', label: '有效期至', type: 'date', requiredWhenNotFirst: true, help: '不能早于出厂日期' },
+      { field: 'confmConclusion', label: '检校结果确认', type: 'dict', dictType: 'verify_conclusion' },
+    ],
+  },
+];
