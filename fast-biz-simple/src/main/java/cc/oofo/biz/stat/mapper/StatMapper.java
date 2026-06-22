@@ -96,4 +96,10 @@ public interface StatMapper {
     @Select("SELECT dict_value AS v, dict_label AS l FROM sys_dict_data "
             + "WHERE dict_type = #{type} AND is_deleted = 0")
     List<Map<String, Object>> selectDict(@Param("type") String type);
+
+    /**
+     * 数据范围内的证书数(cert join meter 按 scope 过滤)。
+     * 证书表无 org_id 列、未登记 F1 自动拦截,overview 的 certTotal 需经此手动按机构过滤。
+     */
+    long countCertInScope(@Param("scope") DataScopeContext scope);
 }

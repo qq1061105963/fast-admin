@@ -175,4 +175,14 @@
         ORDER BY di.cali_cplt_date DESC, d.order_no DESC
     </select>
 
+    <!-- 数据范围内证书数(cert→meter→org 按 scope;修 overview certTotal 未按 F1 过滤) -->
+    <select id="countCertInScope" resultType="long">
+        SELECT COUNT(*)
+        FROM biz_meter_certificate c
+        JOIN biz_meter m ON m.id = c.meter_id AND m.is_deleted = 0
+        LEFT JOIN biz_org o ON o.id = m.org_id
+        WHERE c.is_deleted = 0
+        <include refid="scopeFilter"/>
+    </select>
+
 </mapper>

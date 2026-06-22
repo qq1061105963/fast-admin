@@ -24,7 +24,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import cc.oofo.biz.apply.entity.Apply;
 import cc.oofo.biz.apply.mapper.ApplyMapper;
-import cc.oofo.biz.cert.mapper.MeterCertificateMapper;
 import cc.oofo.biz.delegate.entity.Delegate;
 import cc.oofo.biz.delegate.mapper.DelegateMapper;
 import cc.oofo.biz.meter.entity.Meter;
@@ -65,7 +64,6 @@ public class StatService {
     private final MeterMapper meterMapper;
     private final DelegateMapper delegateMapper;
     private final ApplyMapper applyMapper;
-    private final MeterCertificateMapper certMapper;
     private final StatMapper statMapper;
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
@@ -80,7 +78,8 @@ public class StatService {
                 delegateMapper.selectCount(new QueryWrapper<Delegate>().eq("order_status", "completed")));
         d.setApplyTotal(applyMapper.selectCount(null));
         d.setApplyPending(applyMapper.selectCount(new QueryWrapper<Apply>().eq("audit_status", "pending")));
-        d.setCertTotal(certMapper.selectCount(null));
+        // 证书表无 org_id 且未登记 F1,certMapper.selectCount 会返回全量;改按当前数据范围 join meter 统计
+        d.setCertTotal(statMapper.countCertInScope(DataScopeContextHolder.get()));
         return d;
     }
 
