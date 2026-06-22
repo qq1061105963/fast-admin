@@ -3,6 +3,7 @@ package cc.oofo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Fast应用启动类
@@ -11,6 +12,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
  * @since 2025/11/13
  */
 @EnableAsync
+@EnableScheduling
 @SpringBootApplication
 public class FastApplication {
 

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -102,31 +103,68 @@ public class StatService {
         if (cached != null) {
             return cached;
         }
+        List<VerificationReportRow> rows = computeReport(dim, startDate, endDate, scope);
+        writeReportCache(cacheKey, rows);
+        return rows;
+    }
 
-        List<VerificationReportRow> rows = statMapper.verificationReport(dim, startDate, endDate, scope);
-
-        // 细分件数(专业/用途)按维度键归并到各行
-        Map<String, Map<String, Long>> breakdownByKey = new LinkedHashMap<>();
-        for (Map<String, Object> r : statMapper.verificationBreakdown(dim, startDate, endDate, scope)) {
-            String key = str(r.get("rk"));
-            String code = str(r.get("code"));
-            if (code == null || code.isEmpty()) {
-                code = "unknown";
-            }
-            long cnt = ((Number) r.get("cnt")).longValue();
-            breakdownByKey.computeIfAbsent(key, k -> new LinkedHashMap<>()).put(code, cnt);
-        }
-
-        for (VerificationReportRow row : rows) {
-            row.setBreakdown(breakdownByKey.getOrDefault(row.getKey(), Map.of()));
+    /** 纯计算(不读写缓存):合并查询 → 按维度键聚合标量行 + breakdown + 合格率 + 按件数倒序 */
+    private List<VerificationReportRow> computeReport(String dim, String startDate, String endDate,
+            DataScopeContext scope) {
+        List<VerificationReportRow> rows = new ArrayList<>();
+        // 嵌套查询已在 DB 端按维度键(派生表 unicode_ci collation)精确聚合,每行=一个维度组,无需 Java 二次聚合
+        for (Map<String, Object> r : statMapper.selectReportMerged(dim, startDate, endDate, scope)) {
+            VerificationReportRow row = new VerificationReportRow();
+            row.setKey(str(r.get("rk")));
+            row.setName(str(r.get("rn")));
+            row.setTotal(num(r.get("total")));
+            row.setQualified(num(r.get("qualified")));
+            row.setUnqualified(num(r.get("unqualified")));
+            row.setInnerVerify(num(r.get("inner_verify")));
+            row.setOuterVerify(num(r.get("outer_verify")));
+            row.setBreakdown(parseBreakdown(r.get("breakdown")));
             if (row.getTotal() > 0) {
                 double rate = BigDecimal.valueOf(row.getQualified() * 100.0 / row.getTotal())
                         .setScale(2, RoundingMode.HALF_UP).doubleValue();
                 row.setQualificationRate(rate);
             }
+            rows.add(row);
         }
-        writeReportCache(cacheKey, rows);
+        rows.sort((a, b) -> Long.compare(b.getTotal(), a.getTotal()));
         return rows;
+    }
+
+    /** 解析 GROUP_CONCAT 的 breakdown 串("code:cnt,code:cnt,...")→ {code: cnt} */
+    private static Map<String, Long> parseBreakdown(Object concat) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        if (concat == null) {
+            return m;
+        }
+        for (String pair : concat.toString().split(",")) {
+            int i = pair.lastIndexOf(':');
+            if (i > 0) {
+                try {
+                    m.put(pair.substring(0, i), Long.parseLong(pair.substring(i + 1)));
+                } catch (NumberFormatException ignore) {
+                    // 跳过异常项
+                }
+            }
+        }
+        return m;
+    }
+
+    /**
+     * 预热:强制重算全量(scope=ALL)某维度报表并刷新缓存(供定时任务)。
+     * 使超管/全量请求前台永远命中预热缓存(秒级),避开 ~5s 冷聚合。
+     */
+    public void refreshFullReport(String dimension) {
+        String dim = DIMENSIONS.contains(dimension) ? dimension : "district";
+        String cacheKey = "stat:report:" + dim + ":" + nz(null) + ":" + nz(null) + ":" + scopeKey(null);
+        writeReportCache(cacheKey, computeReport(dim, null, null, null));
+    }
+
+    private static long num(Object o) {
+        return o == null ? 0L : ((Number) o).longValue();
     }
 
     /**

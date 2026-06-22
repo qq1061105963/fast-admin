@@ -26,24 +26,16 @@ import cc.oofo.utils.context.DataScopeContext;
 public interface StatMapper {
 
     /**
-     * 检定情况汇总(标量聚合):按维度分组的件数/合格数/不合格数/站内/站外。
+     * 检定情况汇总(标量+细分合并查询):按 维度键 + 专业/用途码 分组,一次出
+     * 件数/合格/不合格/站内/站外。Service 端按维度键聚合为标量行 + breakdown,省一次全表扫。
+     * 返回每行 {@code {rk, rn, code, cnt, qualified, unqualified, inner_verify, outer_verify}}。
      *
      * @param dimension district(辖区) | organization(单位) | meter_name(器具名称)
      * @param startDate 检校完成日期下界(yyyy-MM-dd,可空)
      * @param endDate   检校完成日期上界(yyyy-MM-dd,可空)
      * @param scope     数据范围(null=不限)
      */
-    List<VerificationReportRow> verificationReport(
-            @Param("dimension") String dimension,
-            @Param("startDate") String startDate,
-            @Param("endDate") String endDate,
-            @Param("scope") DataScopeContext scope);
-
-    /**
-     * 检定情况汇总(细分聚合):按维度键 + 专业/用途码分组的件数,用于回填每行 breakdown。
-     * 返回每行 {@code {dimKey, code, cnt}}。
-     */
-    List<Map<String, Object>> verificationBreakdown(
+    List<Map<String, Object>> selectReportMerged(
             @Param("dimension") String dimension,
             @Param("startDate") String startDate,
             @Param("endDate") String endDate,

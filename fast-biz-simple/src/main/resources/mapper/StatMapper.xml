@@ -74,31 +74,32 @@
         </choose>
     </sql>
 
-    <select id="verificationReport" resultMap="reportRow">
-        SELECT
-        <include refid="dimKey"/>,
-        COUNT(*) AS total,
-        SUM(CASE WHEN di.confm_conclusion IN ('qualified','limited','permitted') THEN 1 ELSE 0 END) AS qualified,
-        SUM(CASE WHEN di.confm_conclusion = 'unqualified' THEN 1 ELSE 0 END) AS unqualified,
-        SUM(CASE WHEN d.inspe_location = '1' THEN 1 ELSE 0 END) AS inner_verify,
-        SUM(CASE WHEN d.inspe_location = '3' THEN 1 ELSE 0 END) AS outer_verify
-        <include refid="reportFrom"/>
-        <include refid="reportWhere"/>
-        GROUP BY <include refid="dimGroupBy"/>
-        ORDER BY total DESC
-    </select>
-
-    <select id="verificationBreakdown" resultType="java.util.Map">
-        SELECT
+    <!-- 标量 + 细分合并为一个查询(GROUP BY 维度+code 一次出全部,Service 端拆分聚合;省一次全表扫) -->
+    <sql id="dimCode">
         <choose>
-            <when test="dimension == 'organization'">m.org_id AS rk, m.prof_code AS code</when>
-            <when test="dimension == 'meter_name'">m.name AS rk, m.usage_code AS code</when>
-            <otherwise>o.area_code AS rk, m.prof_code AS code</otherwise>
-        </choose>,
-        COUNT(*) AS cnt
-        <include refid="reportFrom"/>
-        <include refid="reportWhere"/>
-        GROUP BY rk, code
+            <when test="dimension == 'meter_name'">m.usage_code</when>
+            <otherwise>m.prof_code</otherwise>
+        </choose>
+    </sql>
+    <select id="selectReportMerged" resultType="java.util.Map">
+        SELECT t.rk AS rk, MIN(t.rn) AS rn,
+        SUM(t.cnt) AS total, SUM(t.qualified) AS qualified, SUM(t.unqualified) AS unqualified,
+        SUM(t.inner_verify) AS inner_verify, SUM(t.outer_verify) AS outer_verify,
+        GROUP_CONCAT(CONCAT(t.code_key, ':', t.cnt) ORDER BY t.code_key SEPARATOR ',') AS breakdown
+        FROM (
+            SELECT
+            <include refid="dimKey"/>,
+            COALESCE(NULLIF(<include refid="dimCode"/>, ''), 'unknown') AS code_key,
+            COUNT(*) AS cnt,
+            SUM(CASE WHEN di.confm_conclusion IN ('qualified','limited','permitted') THEN 1 ELSE 0 END) AS qualified,
+            SUM(CASE WHEN di.confm_conclusion = 'unqualified' THEN 1 ELSE 0 END) AS unqualified,
+            SUM(CASE WHEN d.inspe_location = '1' THEN 1 ELSE 0 END) AS inner_verify,
+            SUM(CASE WHEN d.inspe_location = '3' THEN 1 ELSE 0 END) AS outer_verify
+            <include refid="reportFrom"/>
+            <include refid="reportWhere"/>
+            GROUP BY <include refid="dimGroupBy"/>, <include refid="dimCode"/>
+        ) t
+        GROUP BY t.rk
     </select>
 
     <!-- ==================== 检定台账(明细) ==================== -->
