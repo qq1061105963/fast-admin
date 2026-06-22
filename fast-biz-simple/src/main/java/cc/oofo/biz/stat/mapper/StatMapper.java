@@ -81,6 +81,16 @@ public interface StatMapper {
             @Param("endDate") String endDate,
             @Param("scope") DataScopeContext scope);
 
+    /** 检定台账总数(同筛选;Service 缓存后跳过 MP 自动 count) */
+    long selectLedgerCount(
+            @Param("type") String type,
+            @Param("profCode") String profCode,
+            @Param("usageCode") String usageCode,
+            @Param("area") String area,
+            @Param("startDate") String startDate,
+            @Param("endDate") String endDate,
+            @Param("scope") DataScopeContext scope);
+
     /** 取字典 {v:码, l:名}(供导出翻译专业/用途;跳过 F1) */
     @InterceptorIgnore(dataPermission = "true")
     @Select("SELECT dict_value AS v, dict_label AS l FROM sys_dict_data "

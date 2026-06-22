@@ -144,11 +144,28 @@
         <include refid="scopeFilter"/>
     </sql>
 
+    <!--
+      全量(无数据范围)且按状态筛选时,强制 di 驱动 + idx_di_status_cali 有序扫描 + LIMIT 早停,
+      避免优化器误选 biz_delegate 全扫 + filesort(实测 4.8s→0.07s)。
+      带数据范围时不加 hint:优化器从 m.org_id(idx_org)驱动已快,强制 di 驱动反而有害。
+    -->
     <select id="selectLedgerPage" resultType="cc.oofo.biz.stat.entity.dto.VerificationLedgerRow">
         SELECT <include refid="ledgerColumns"/>
-        <include refid="ledgerFrom"/>
+        FROM biz_delegate_item di
+        <if test="(scope == null or !scope.restricted) and type != null and type != ''">FORCE INDEX (idx_di_status_cali)</if>
+        JOIN biz_meter m ON m.id = di.meter_id AND m.is_deleted = 0
+        JOIN biz_delegate d ON d.id = di.delegate_id AND d.is_deleted = 0
+        LEFT JOIN biz_org o ON o.id = m.org_id
+        LEFT JOIN biz_org vo ON vo.id = m.last_veri_org_id
         <include refid="ledgerWhere"/>
         ORDER BY di.cali_cplt_date DESC, d.order_no DESC
+    </select>
+
+    <!-- 台账总数(独立 count:Service 缓存后 setSearchCount(false) 跳过 MP 自动 count,且不受数据查询 FORCE INDEX 影响) -->
+    <select id="selectLedgerCount" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ledgerFrom"/>
+        <include refid="ledgerWhere"/>
     </select>
 
     <select id="selectLedgerList" resultType="cc.oofo.biz.stat.entity.dto.VerificationLedgerRow">

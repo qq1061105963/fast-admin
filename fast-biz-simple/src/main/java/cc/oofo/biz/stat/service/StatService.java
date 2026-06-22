@@ -3,14 +3,20 @@ package cc.oofo.biz.stat.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -51,12 +57,18 @@ public class StatService {
     private static final Map<String, String> DETAIL_STATUS_LABEL = Map.of(
             "returned", "已退回", "accepted", "已受理", "completed", "已检校完成");
 
+    /** 报表/台账 缓存 TTL(秒):统计容忍分钟级延迟,数据变更不主动失效,靠 TTL 自然过期 */
+    private static final long REPORT_TTL_SEC = 300;
+    private static final long LEDGER_COUNT_TTL_SEC = 120;
+
     private final OrgMapper orgMapper;
     private final MeterMapper meterMapper;
     private final DelegateMapper delegateMapper;
     private final ApplyMapper applyMapper;
     private final MeterCertificateMapper certMapper;
     private final StatMapper statMapper;
+    private final StringRedisTemplate redis;
+    private final ObjectMapper objectMapper;
 
     public StatOverviewDto overview() {
         StatOverviewDto d = new StatOverviewDto();
@@ -86,6 +98,12 @@ public class StatService {
         String dim = DIMENSIONS.contains(dimension) ? dimension : "district";
         DataScopeContext scope = DataScopeContextHolder.get();
 
+        String cacheKey = "stat:report:" + dim + ":" + nz(startDate) + ":" + nz(endDate) + ":" + scopeKey(scope);
+        List<VerificationReportRow> cached = readReportCache(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
         List<VerificationReportRow> rows = statMapper.verificationReport(dim, startDate, endDate, scope);
 
         // 细分件数(专业/用途)按维度键归并到各行
@@ -108,6 +126,7 @@ public class StatService {
                 row.setQualificationRate(rate);
             }
         }
+        writeReportCache(cacheKey, rows);
         return rows;
     }
 
@@ -119,8 +138,20 @@ public class StatService {
     public IPage<VerificationLedgerRow> ledgerPage(String type, String profCode, String usageCode,
             String area, String startDate, String endDate, long page, long pageSize) {
         DataScopeContext scope = DataScopeContextHolder.get();
+        // 总数:独立 count + 缓存(避免翻页重复 ~5s 大表 count);再 setSearchCount(false) 跳过 MP 自动 count,
+        // 使数据查询能走 FORCE INDEX(全量+type 时 4.8s→0.07s)而不被 MP count 改写干扰。
+        String countKey = "stat:ledger:count:" + nz(type) + ":" + nz(profCode) + ":" + nz(usageCode)
+                + ":" + nz(area) + ":" + nz(startDate) + ":" + nz(endDate) + ":" + scopeKey(scope);
+        Long total = readCount(countKey);
+        if (total == null) {
+            total = statMapper.selectLedgerCount(type, profCode, usageCode, area, startDate, endDate, scope);
+            writeCount(countKey, total);
+        }
         Page<VerificationLedgerRow> p = new Page<>(page, pageSize);
-        return statMapper.selectLedgerPage(p, type, profCode, usageCode, area, startDate, endDate, scope);
+        p.setSearchCount(false);
+        p.setTotal(total);
+        statMapper.selectLedgerPage(p, type, profCode, usageCode, area, startDate, endDate, scope);
+        return p;
     }
 
     /** 检定台账导出(同筛选;展示值预解析为中文)。 */
@@ -173,6 +204,64 @@ public class StatService {
 
     private static String str(Object o) {
         return o == null ? null : o.toString();
+    }
+
+    // ==================== 缓存 helper(失败一律退回实时计算,不影响主流程) ====================
+
+    private List<VerificationReportRow> readReportCache(String key) {
+        try {
+            String json = redis.opsForValue().get(key);
+            if (json != null) {
+                return objectMapper.readValue(json, new TypeReference<List<VerificationReportRow>>() {});
+            }
+        } catch (Exception ignore) {
+            // 读缓存失败 → 退回实时计算
+        }
+        return null;
+    }
+
+    private void writeReportCache(String key, List<VerificationReportRow> rows) {
+        try {
+            redis.opsForValue().set(key, objectMapper.writeValueAsString(rows), Duration.ofSeconds(REPORT_TTL_SEC));
+        } catch (Exception ignore) {
+            // 写缓存失败 → 忽略
+        }
+    }
+
+    private Long readCount(String key) {
+        try {
+            String v = redis.opsForValue().get(key);
+            return v == null ? null : Long.valueOf(v);
+        } catch (Exception ignore) {
+            return null;
+        }
+    }
+
+    private void writeCount(String key, long total) {
+        try {
+            redis.opsForValue().set(key, String.valueOf(total), Duration.ofSeconds(LEDGER_COUNT_TTL_SEC));
+        } catch (Exception ignore) {
+            // 忽略
+        }
+    }
+
+    /** 数据范围指纹(进缓存 key:不同范围结果不同) */
+    private static String scopeKey(DataScopeContext s) {
+        if (s == null || !s.isRestricted()) {
+            return "all";
+        }
+        if (s.getScopeType() == DataScopeContext.AREA) {
+            return "area:" + (s.getAreaPrefix() == null ? "none" : s.getAreaPrefix());
+        }
+        Set<String> ids = s.getOrgIds();
+        if (ids == null || ids.isEmpty()) {
+            return "none";
+        }
+        return "org:" + ids.stream().sorted().collect(Collectors.joining(",")).hashCode();
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
     }
 
 }
