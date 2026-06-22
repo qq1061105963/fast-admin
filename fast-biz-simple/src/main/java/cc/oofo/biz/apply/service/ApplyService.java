@@ -151,6 +151,11 @@ public class ApplyService extends BaseService<Apply> {
                 throw new BizException("仅可备案本机构器具:" + m.getName());
             }
         }
+        // 重复备案校验:器具不可同时在多个待审备案单(对照老 isApplyingMeter)
+        List<String> inPending = applyMapper.selectPendingMeterIds(meterIds);
+        if (!inPending.isEmpty()) {
+            throw new BizException("有 " + inPending.size() + " 件器具已在待审备案单中,不可重复备案");
+        }
 
         Apply apply = new Apply();
         apply.setApplyNo(genApplyNo(applyOrgId));
@@ -218,12 +223,16 @@ public class ApplyService extends BaseService<Apply> {
         return passed;
     }
 
-    /** 可备案器具(本机构 + 在用 + 自身强检),供备案登记选器具 */
+    /** 可备案器具(本机构 + 在用 + 自身强检 + 未在待审备案中),供备案登记选器具 */
     public Page<Meter> selectableMeters(String name, long page, long pageSize) {
         QueryWrapper<Meter> qw = new QueryWrapper<Meter>()
                 .eq("org_id", currentOrgId())
                 .eq("trans_status", "in_use")
-                .eq("is_compulsory_meter", 1);
+                .eq("is_compulsory_meter", 1)
+                // 排除已在待审(pending)备案单中的器具,避免重复备案
+                .notExists("SELECT 1 FROM biz_apply_item ai JOIN biz_apply a ON a.id = ai.apply_id "
+                        + "WHERE ai.meter_id = biz_meter.id AND a.audit_status = 'pending' "
+                        + "AND a.is_deleted = 0 AND ai.is_deleted = 0");
         if (StringUtils.hasText(name)) {
             qw.like("name", name);
         }

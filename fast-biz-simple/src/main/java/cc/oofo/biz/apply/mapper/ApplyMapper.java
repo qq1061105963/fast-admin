@@ -1,6 +1,7 @@
 package cc.oofo.biz.apply.mapper;
 
 import java.util.Collection;
+import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -44,4 +45,17 @@ public interface ApplyMapper extends BaseMapper<Apply> {
             + "  WHERE di.meter_id = m.id AND di.is_deleted = 0 AND di.detail_status = 'completed')"
             + "</script>")
     long countAutoAuditEligible(@Param("meterIds") Collection<String> meterIds);
+
+    /**
+     * 给定器具中,已在"待审(pending)备案单"内的器具id(用于重复备案校验:
+     * 同一器具不可同时在多个待审备案单)。跳过 F1。
+     */
+    @InterceptorIgnore(dataPermission = "true")
+    @Select("<script>"
+            + "SELECT DISTINCT ai.meter_id FROM biz_apply_item ai "
+            + "JOIN biz_apply a ON a.id = ai.apply_id "
+            + "WHERE a.is_deleted = 0 AND ai.is_deleted = 0 AND a.audit_status = 'pending' "
+            + "AND ai.meter_id IN <foreach collection='meterIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>"
+            + "</script>")
+    List<String> selectPendingMeterIds(@Param("meterIds") Collection<String> meterIds);
 }
