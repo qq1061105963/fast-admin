@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
@@ -39,6 +40,8 @@ public class OrgService extends BaseService<Org> {
     }
 
     public void add(OrgSaveDto dto) {
+        ensureUnique("org_code", dto.getOrgCode(), null);
+        ensureUnique("name", dto.getName(), null);
         Org entity = new Org();
         BeanUtils.copyProperties(dto, entity);
         if (entity.getAuditStatus() == null) {
@@ -51,9 +54,34 @@ public class OrgService extends BaseService<Org> {
         if (getById(dto.getId()) == null) {
             throw new BizException("机构不存在");
         }
+        ensureUnique("org_code", dto.getOrgCode(), dto.getId());
+        ensureUnique("name", dto.getName(), dto.getId());
         Org entity = new Org();
         BeanUtils.copyProperties(dto, entity);
         updateById(entity);
+    }
+
+    /** 唯一性校验(信用代码/单位名全局唯一,对照老 checkorgcode/checkorgname),重复则抛异常 */
+    private void ensureUnique(String column, String value, String excludeId) {
+        if (!StringUtils.hasText(value)) {
+            return;
+        }
+        long n = ((cc.oofo.biz.org.mapper.OrgMapper) baseMapper).countByField(column, value, excludeId);
+        if (n > 0) {
+            throw new BizException(("org_code".equals(column) ? "统一社会信用代码" : "单位名称") + "已存在");
+        }
+    }
+
+    /** 唯一性查询(供前端实时校验):field=orgCode/name;返回是否可用(唯一) */
+    public boolean isUnique(String field, String value, String excludeId) {
+        if (!StringUtils.hasText(value)) {
+            return true;
+        }
+        String column = "orgCode".equals(field) ? "org_code" : "name".equals(field) ? "name" : null;
+        if (column == null) {
+            return true;
+        }
+        return ((cc.oofo.biz.org.mapper.OrgMapper) baseMapper).countByField(column, value, excludeId) == 0;
     }
 
     public void del(String id) {

@@ -1,6 +1,7 @@
 package cc.oofo.biz.org.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cc.oofo.biz.org.entity.Org;
@@ -76,6 +78,16 @@ public class OrgController {
     public Rs<Void> audit(@RequestBody OrgAuditDto dto) {
         orgService.audit(dto);
         return Rs.ok();
+    }
+
+    /**
+     * 唯一性校验(注册/编辑企业实时查重,对照老 checkorgcode/checkorgname)。
+     * field=orgCode(信用代码)/name(单位名);返回 {unique:true/false}。
+     */
+    @GetMapping(path = "/check-unique")
+    public Rs<Map<String, Boolean>> checkUnique(@RequestParam String field,
+            @RequestParam String value, @RequestParam(required = false) String excludeId) {
+        return Rs.ok(Map.of("unique", orgService.isUnique(field, value, excludeId)));
     }
 
 }

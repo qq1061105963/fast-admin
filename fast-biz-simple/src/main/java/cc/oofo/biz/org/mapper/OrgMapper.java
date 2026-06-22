@@ -38,4 +38,14 @@ public interface OrgMapper extends BaseMapper<Org> {
     @Select("<script>SELECT id, name FROM biz_org WHERE id IN "
             + "<foreach collection='ids' item='i' open='(' separator=',' close=')'>#{i}</foreach></script>")
     List<Org> selectNamesByIds(@Param("ids") Collection<String> ids);
+
+    /**
+     * 按指定列(org_code 信用代码 / name 单位名)统计重复行数(注册审核查重,全局唯一,跳过 F1)。
+     * column 来自代码常量(非用户输入),无注入风险。
+     */
+    @InterceptorIgnore(dataPermission = "true")
+    @Select("<script>SELECT COUNT(*) FROM biz_org WHERE is_deleted = 0 AND ${column} = #{value} "
+            + "<if test='excludeId != null and excludeId != \"\"'>AND id &lt;&gt; #{excludeId}</if></script>")
+    long countByField(@Param("column") String column, @Param("value") String value,
+            @Param("excludeId") String excludeId);
 }
