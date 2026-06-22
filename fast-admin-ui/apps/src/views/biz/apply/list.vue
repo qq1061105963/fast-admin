@@ -7,18 +7,28 @@ import type { BizApplyApi } from '#/api/biz/apply';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Button, message } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteApply, getApplyPage } from '#/api/biz/apply';
 
 import { useColumns, useGridFormSchema } from './data';
+import Create from './modules/create.vue';
 import Detail from './modules/detail.vue';
 
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: Detail,
   destroyOnClose: true,
 });
+
+const [CreateDrawer, createDrawerApi] = useVbenDrawer({
+  connectedComponent: Create,
+  destroyOnClose: true,
+});
+
+function onCreate() {
+  createDrawerApi.setData({ onRefresh: () => gridApi.query() }).open();
+}
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -91,6 +101,11 @@ function onDelete(row: BizApplyApi.BizApply) {
 <template>
   <Page auto-content-height>
     <DetailDrawer />
-    <Grid table-title="强检申请" />
+    <CreateDrawer />
+    <Grid table-title="备案管理">
+      <template #toolbar-tools>
+        <Button type="primary" @click="onCreate">备案登记</Button>
+      </template>
+    </Grid>
   </Page>
 </template>

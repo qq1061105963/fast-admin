@@ -32,10 +32,8 @@ export function useGridFormSchema(): VbenFormSchema[] {
   ];
 }
 
-/** 表格列 */
-export function useColumns(
-  onActionClick?: OnActionClickFn<BizApplyApi.BizApply>,
-): VxeTableGridOptions<BizApplyApi.BizApply>['columns'] {
+/** 主体列(申请单号 + 状态 + 申请/受理信息),列表与审核页共用 */
+function baseColumns(): VxeTableGridOptions<BizApplyApi.BizApply>['columns'] {
   return [
     { field: 'applyNo', title: '申请单号', width: 180, fixed: 'left' },
     {
@@ -47,6 +45,15 @@ export function useColumns(
     { field: 'institPeo', title: '机构受理人', width: 110 },
     { field: 'institDate', title: '受理日期', width: 160 },
     { field: 'inspeLocation', title: '检定地点', width: 100 },
+  ];
+}
+
+/** 表格列(使用单位 备案管理:详情/审核 + 删除) */
+export function useColumns(
+  onActionClick?: OnActionClickFn<BizApplyApi.BizApply>,
+): VxeTableGridOptions<BizApplyApi.BizApply>['columns'] {
+  return [
+    ...baseColumns()!,
     {
       align: 'right',
       cellRender: {
@@ -59,6 +66,25 @@ export function useColumns(
       },
       field: 'operation', fixed: 'right', headerAlign: 'center',
       showOverflow: false, title: '操作', width: 150,
+    },
+  ];
+}
+
+/** 审核页表格列(检定机构 强检审核:操作仅 详情/审核,无删除) */
+export function useAuditColumns(
+  onActionClick?: OnActionClickFn<BizApplyApi.BizApply>,
+): VxeTableGridOptions<BizApplyApi.BizApply>['columns'] {
+  return [
+    ...baseColumns()!,
+    {
+      align: 'right',
+      cellRender: {
+        attrs: { nameField: 'applyNo', nameTitle: '申请单', onClick: onActionClick },
+        name: 'CellOperation',
+        options: [{ code: 'detail', text: '详情/审核' }],
+      },
+      field: 'operation', fixed: 'right', headerAlign: 'center',
+      showOverflow: false, title: '操作', width: 100,
     },
   ];
 }

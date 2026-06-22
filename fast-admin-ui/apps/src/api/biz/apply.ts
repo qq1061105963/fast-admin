@@ -29,6 +29,19 @@ export namespace BizApplyApi {
     meterId?: string;
     auditStatus?: string;
     strgResult?: string;
+    /** C7 明细 join 器具信息(后端 enrich) */
+    meterName?: string;
+    meterModel?: string;
+    meterFacCode?: string;
+  }
+
+  /** 备案登记入参(对应后端 ApplyCreateDto) */
+  export interface ApplyCreate {
+    institId: string;
+    inspeLocation?: string;
+    opinion?: string;
+    remarks?: string;
+    meterIds: string[];
   }
 }
 
@@ -47,6 +60,16 @@ async function getApplyDetail(id: string) {
 /** 申请单的器具明细 */
 async function getApplyItems(id: string) {
   return requestClient.get<BizApplyApi.BizApplyItem[]>(`${BaseUrl}/${id}/items`);
+}
+
+/** 备案登记(使用单位新增备案单;返回 {id}) */
+async function createApply(data: BizApplyApi.ApplyCreate) {
+  return requestClient.post<{ id: string }>(BaseUrl, data);
+}
+
+/** 可备案器具(本机构 + 在用 + 强检),分页 { items, total } */
+async function getSelectableMeters(params: Recordable<any>) {
+  return requestClient.get(`${BaseUrl}/selectable-meters`, { params });
 }
 
 /** 删除申请单 */
@@ -72,8 +95,10 @@ async function confirmStrg(data: { itemId: string; strgResult: string }) {
 export {
   auditApply,
   confirmStrg,
+  createApply,
   deleteApply,
   getApplyDetail,
   getApplyItems,
   getApplyPage,
+  getSelectableMeters,
 };

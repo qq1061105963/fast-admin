@@ -121,8 +121,34 @@ async function getInstitutions() {
   );
 }
 
+/**
+ * 注册审核(单步:approved 通过 / rejected 驳回)。待审列表用 getOrgPage({auditStatus:'pending'})。
+ */
+async function auditOrg(data: {
+  auditPerson?: string;
+  auditStatus: string;
+  id: string;
+}) {
+  return requestClient.post(`${BaseUrl}/audit`, data);
+}
+
+/**
+ * 唯一性校验(注册/编辑企业实时查重)。field=orgCode(信用代码)/name(单位名);返回 {unique}。
+ */
+async function checkOrgUnique(
+  field: 'name' | 'orgCode',
+  value: string,
+  excludeId?: string,
+) {
+  return requestClient.get<{ unique: boolean }>(`${BaseUrl}/check-unique`, {
+    params: { field, value, excludeId },
+  });
+}
+
 export {
   addOrg,
+  auditOrg,
+  checkOrgUnique,
   deleteOrg,
   getInstitutions,
   getOrgList,

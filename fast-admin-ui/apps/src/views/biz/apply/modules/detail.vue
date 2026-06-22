@@ -54,10 +54,12 @@ function show(v: any) {
 }
 
 const itemColumns = [
-  { title: '器具ID', dataIndex: 'meterId', key: 'meterId', width: 230, ellipsis: true },
+  { title: '器具名称', dataIndex: 'meterName', key: 'meterName', width: 160, ellipsis: true },
+  { title: '型号', dataIndex: 'meterModel', key: 'meterModel', width: 110, ellipsis: true },
+  { title: '出厂编号', dataIndex: 'meterFacCode', key: 'meterFacCode', width: 130, ellipsis: true },
   { title: '审批状态', dataIndex: 'auditStatus', key: 'auditStatus', width: 100 },
   { title: '强检确认', dataIndex: 'strgResult', key: 'strgResult', width: 110 },
-  { title: '操作', key: 'op', width: 180 },
+  { title: '操作', key: 'op', width: 160 },
 ];
 
 async function reload() {
