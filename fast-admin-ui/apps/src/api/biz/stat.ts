@@ -54,4 +54,23 @@ async function getVerificationReport(params: Recordable<any>) {
   );
 }
 
-export { getStatOverview, getVerificationReport };
+/** 检定台账明细分页(状态/专业/用途/辖区/日期筛选,F1 数据范围自动过滤) */
+async function getVerificationLedger(params: Recordable<any>) {
+  return requestClient.get('/biz/stat/ledger', { params });
+}
+
+/** 检定台账导出 Excel(同筛选;返回 Blob) */
+async function exportVerificationLedger(params: Recordable<any>) {
+  return requestClient.get<Blob>('/biz/stat/ledger/export', {
+    params,
+    responseReturn: 'body',
+    responseType: 'blob',
+  });
+}
+
+export {
+  exportVerificationLedger,
+  getStatOverview,
+  getVerificationLedger,
+  getVerificationReport,
+};
