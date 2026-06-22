@@ -38,6 +38,10 @@ export namespace BizDelegateApi {
     confmConclusion?: string;
     certiNo?: string;
     validDate?: string;
+    /** C7 明细 join 器具信息(后端 enrich) */
+    meterName?: string;
+    meterModel?: string;
+    meterFacCode?: string;
   }
 }
 

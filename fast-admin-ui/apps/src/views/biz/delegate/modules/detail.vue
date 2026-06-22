@@ -80,7 +80,9 @@ function show(v: any) {
 }
 
 const itemColumns = [
-  { title: '器具ID', dataIndex: 'meterId', key: 'meterId', width: 200, ellipsis: true },
+  { title: '器具名称', dataIndex: 'meterName', key: 'meterName', width: 150, ellipsis: true },
+  { title: '型号', dataIndex: 'meterModel', key: 'meterModel', width: 100, ellipsis: true },
+  { title: '出厂编号', dataIndex: 'meterFacCode', key: 'meterFacCode', width: 120, ellipsis: true },
   { title: '明细状态', dataIndex: 'detailStatus', key: 'detailStatus', width: 90 },
   { title: '收货', dataIndex: 'receiveStatus', key: 'receiveStatus', width: 80 },
   { title: '确认结论', dataIndex: 'confmConclusion', key: 'confmConclusion', width: 90 },
