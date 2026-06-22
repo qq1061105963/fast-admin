@@ -1,5 +1,6 @@
 package cc.oofo.biz.apply.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -31,5 +32,17 @@ public class ApplyItem extends BaseEntity<ApplyItem> {
 
     /** 强检确认结果(dict:apply_strg_result,确认维度) */
     private String strgResult;
+
+    /** 器具名称(列表展示,非持久;C7 明细 join) */
+    @TableField(exist = false)
+    private String meterName;
+
+    /** 器具型号(列表展示,非持久) */
+    @TableField(exist = false)
+    private String meterModel;
+
+    /** 器具出厂编号(列表展示,非持久) */
+    @TableField(exist = false)
+    private String meterFacCode;
 
 }

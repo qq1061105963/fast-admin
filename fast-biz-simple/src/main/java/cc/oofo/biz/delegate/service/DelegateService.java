@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import cc.oofo.biz.delegate.entity.query.DelegateQuery;
 import cc.oofo.biz.delegate.mapper.DelegateItemMapper;
 import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.biz.meter.mapper.MeterMapper;
+import cc.oofo.biz.meter.service.MeterInfoResolver;
 import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
@@ -48,6 +50,7 @@ public class DelegateService extends BaseService<Delegate> {
     private final MeterMapper meterMapper;
     private final cc.oofo.biz.ecqs.EcqsSyncService ecqsSyncService;
     private final OrgNameResolver orgNameResolver;
+    private final MeterInfoResolver meterInfoResolver;
 
     /** 委托单状态(dict:delegate_status) */
     private static final String S_ACCEPTED = "accepted";
@@ -162,10 +165,29 @@ public class DelegateService extends BaseService<Delegate> {
         return mustGet(id);
     }
 
-    /** 按委托单查明细(器具明细列表) */
+    /** 按委托单查明细(器具明细列表;C7:join 器具名称/型号/出厂编号) */
     public List<DelegateItem> items(String delegateId) {
-        return delegateItemMapper.selectList(
+        List<DelegateItem> list = delegateItemMapper.selectList(
                 new QueryWrapper<DelegateItem>().eq("delegate_id", delegateId));
+        enrichMeterInfo(list);
+        return list;
+    }
+
+    /** 明细 join 器具信息(名称/型号/出厂编号),走 MeterInfoResolver 绕 F1 */
+    private void enrichMeterInfo(List<DelegateItem> items) {
+        if (CollectionUtils.isEmpty(items)) {
+            return;
+        }
+        Map<String, Meter> meters = meterInfoResolver.infoByIds(
+                items.stream().map(DelegateItem::getMeterId).collect(Collectors.toList()));
+        items.forEach(it -> {
+            Meter m = meters.get(it.getMeterId());
+            if (m != null) {
+                it.setMeterName(m.getName());
+                it.setMeterModel(m.getModel());
+                it.setMeterFacCode(m.getFacCode());
+            }
+        });
     }
 
     public void del(String id) {

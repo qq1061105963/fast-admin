@@ -27,6 +27,7 @@ import cc.oofo.biz.apply.mapper.ApplyItemMapper;
 import cc.oofo.biz.apply.mapper.ApplyMapper;
 import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.biz.meter.mapper.MeterMapper;
+import cc.oofo.biz.meter.service.MeterInfoResolver;
 import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
@@ -47,6 +48,7 @@ public class ApplyService extends BaseService<Apply> {
     private final ApplyMapper applyMapper;
     private final MeterMapper meterMapper;
     private final OrgNameResolver orgNameResolver;
+    private final MeterInfoResolver meterInfoResolver;
 
     public Page<Apply> page(ApplyQuery query) {
         Page<Apply> p = page(query.getMPPage(), query.getQueryWrapper());
@@ -79,10 +81,29 @@ public class ApplyService extends BaseService<Apply> {
         return entity;
     }
 
-    /** 按申请单查器具明细 */
+    /** 按申请单查器具明细(C7:join 器具名称/型号/出厂编号) */
     public List<ApplyItem> items(String applyId) {
-        return applyItemMapper.selectList(
+        List<ApplyItem> list = applyItemMapper.selectList(
                 new QueryWrapper<ApplyItem>().eq("apply_id", applyId));
+        enrichMeterInfo(list);
+        return list;
+    }
+
+    /** 明细 join 器具信息(名称/型号/出厂编号),走 MeterInfoResolver 绕 F1 */
+    private void enrichMeterInfo(List<ApplyItem> items) {
+        if (CollectionUtils.isEmpty(items)) {
+            return;
+        }
+        Map<String, Meter> meters = meterInfoResolver.infoByIds(
+                items.stream().map(ApplyItem::getMeterId).collect(Collectors.toList()));
+        items.forEach(it -> {
+            Meter m = meters.get(it.getMeterId());
+            if (m != null) {
+                it.setMeterName(m.getName());
+                it.setMeterModel(m.getModel());
+                it.setMeterFacCode(m.getFacCode());
+            }
+        });
     }
 
     public void del(String id) {

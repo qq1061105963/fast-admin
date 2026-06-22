@@ -2,6 +2,7 @@ package cc.oofo.biz.delegate.entity;
 
 import java.util.Date;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -81,5 +82,17 @@ public class DelegateItem extends BaseEntity<DelegateItem> {
 
     /** 数据来源 */
     private String whereFrom;
+
+    /** 器具名称(列表展示,非持久;C7 明细 join) */
+    @TableField(exist = false)
+    private String meterName;
+
+    /** 器具型号(列表展示,非持久) */
+    @TableField(exist = false)
+    private String meterModel;
+
+    /** 器具出厂编号(列表展示,非持久) */
+    @TableField(exist = false)
+    private String meterFacCode;
 
 }
