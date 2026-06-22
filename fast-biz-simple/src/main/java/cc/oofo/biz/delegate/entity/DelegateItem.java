@@ -67,6 +67,18 @@ public class DelegateItem extends BaseEntity<DelegateItem> {
     /** 计量确认人(暂存老id) */
     private String confmMan;
 
+    /** 计量确认依据说明(老 D 侧 ConfmInstr) */
+    private String confmInstr;
+
+    /** 处理人(老 D 侧 HandleMan) */
+    private String handleMan;
+
+    /** 处理日期(老 D 侧 HandleDate) */
+    private Date handleDate;
+
+    /** 处理意见(老 D 侧 HandleInstr) */
+    private String handleInstr;
+
     /** 数据来源 */
     private String whereFrom;
 
