@@ -180,6 +180,44 @@ public class ApplyService extends BaseService<Apply> {
         return apply.getId();
     }
 
+    /**
+     * 自动审批(定时任务/手动触发):扫描待审(pending)备案单,逐单判定其器具是否满足
+     * 强检目录(is_compulsory_meter) + 检定完成(有 completed 检定明细) + 证书在有效期内(valid_date>now);
+     * 整单全部器具满足 → 自动通过(主表+明细 audit_status=passed,审批人=auto);否则保持 pending 转人工。
+     *
+     * @return 本轮自动通过的备案单数
+     */
+    @Transactional
+    public int autoAudit() {
+        // 每轮上限 500,最新提交优先(desc):历史迁移积压约 1.4 万 pending 多为证书过期永不满足,
+        // 若 asc 会反复占名额令新单饿死;desc 保证新提交备案单及时被自动审批,老的偶尔扫到无害。
+        List<Apply> pendings = list(new QueryWrapper<Apply>()
+                .eq("audit_status", "pending").orderByDesc("created_at").last("LIMIT 500"));
+        int passed = 0;
+        for (Apply apply : pendings) {
+            List<ApplyItem> items = applyItemMapper.selectList(
+                    new QueryWrapper<ApplyItem>().eq("apply_id", apply.getId()));
+            Set<String> meterIds = items.stream().map(ApplyItem::getMeterId)
+                    .filter(StringUtils::hasText)
+                    .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+            if (meterIds.isEmpty()) {
+                continue;
+            }
+            // 整单所有器具都满足条件才自动通过
+            if (applyMapper.countAutoAuditEligible(meterIds) == meterIds.size()) {
+                apply.setAuditStatus("passed");
+                apply.setInstitPeo("auto");
+                apply.setInstitDate(new Date());
+                apply.setOpinion("系统自动审批通过(强检+已检定+证书有效)");
+                updateById(apply);
+                applyItemMapper.update(null, new UpdateWrapper<ApplyItem>()
+                        .set("audit_status", "passed").eq("apply_id", apply.getId()));
+                passed++;
+            }
+        }
+        return passed;
+    }
+
     /** 可备案器具(本机构 + 在用 + 自身强检),供备案登记选器具 */
     public Page<Meter> selectableMeters(String name, long page, long pageSize) {
         QueryWrapper<Meter> qw = new QueryWrapper<Meter>()

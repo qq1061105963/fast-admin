@@ -1,5 +1,7 @@
 package cc.oofo.biz.apply.mapper;
 
+import java.util.Collection;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -26,4 +28,20 @@ public interface ApplyMapper extends BaseMapper<Apply> {
     @InterceptorIgnore(dataPermission = "true")
     @Select("SELECT MAX(apply_no) FROM biz_apply WHERE apply_org_id = #{orgId} AND is_deleted = 0")
     String selectMaxApplyNo(@Param("orgId") String orgId);
+
+    /**
+     * 统计给定器具中"满足自动审批条件"的数量:
+     * 强检目录(is_compulsory_meter=1) + 证书在有效期内(valid_date>now) + 已有检定完成明细(completed)。
+     * 供自动审批判定整单是否全部满足。跳过 F1(定时任务无上下文)。
+     */
+    @InterceptorIgnore(dataPermission = "true")
+    @Select("<script>"
+            + "SELECT COUNT(DISTINCT m.id) FROM biz_meter m "
+            + "WHERE m.is_deleted = 0 AND m.is_compulsory_meter = 1 "
+            + "AND m.valid_date IS NOT NULL AND m.valid_date > NOW() "
+            + "AND m.id IN <foreach collection='meterIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach> "
+            + "AND EXISTS (SELECT 1 FROM biz_delegate_item di "
+            + "  WHERE di.meter_id = m.id AND di.is_deleted = 0 AND di.detail_status = 'completed')"
+            + "</script>")
+    long countAutoAuditEligible(@Param("meterIds") Collection<String> meterIds);
 }

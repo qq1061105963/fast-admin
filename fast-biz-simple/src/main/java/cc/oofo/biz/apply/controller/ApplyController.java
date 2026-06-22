@@ -82,6 +82,12 @@ public class ApplyController {
         return Rs.ok();
     }
 
+    /** 手动触发自动审批(管理/联调用;定时任务亦调同逻辑);返回本轮自动通过单数 */
+    @PostMapping(path = "/auto-audit")
+    public Rs<Map<String, Integer>> autoAudit() {
+        return Rs.ok(Map.of("passed", applyService.autoAudit()));
+    }
+
     /** 对明细确认强检/非强检 */
     @PostMapping(path = "/confirm-strg")
     public Rs<Void> confirmStrg(@RequestBody ApplyConfirmDto dto) {
