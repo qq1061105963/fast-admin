@@ -1,6 +1,7 @@
 package cc.oofo.biz.apply.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,20 +9,24 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cc.oofo.biz.apply.entity.Apply;
 import cc.oofo.biz.apply.entity.ApplyItem;
 import cc.oofo.biz.apply.entity.dto.ApplyAuditDto;
 import cc.oofo.biz.apply.entity.dto.ApplyConfirmDto;
+import cc.oofo.biz.apply.entity.dto.ApplyCreateDto;
 import cc.oofo.biz.apply.entity.query.ApplyQuery;
 import cc.oofo.biz.apply.service.ApplyService;
+import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.framework.web.response.Ps;
 import cc.oofo.framework.web.response.Rs;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 强检申请 Controller(由老 t_apply/t_applies 迁移;只读列表+详情+明细,创建/审核=B4 延后)
+ * 强检申请(备案)Controller(由老 t_apply/t_applies 迁移)。
+ * 备案登记(create)+ 列表/详情/明细 + 单步审核 + 确认强检/非强检。
  *
  * @author jlqj 重构
  */
@@ -36,6 +41,20 @@ public class ApplyController {
     @GetMapping
     public Ps<Apply> page(ApplyQuery query) {
         return Ps.ok(applyService.page(query));
+    }
+
+    /** 备案登记(使用单位新增备案单;返回 {id}) */
+    @PostMapping
+    public Rs<Map<String, String>> create(@RequestBody ApplyCreateDto dto) {
+        return Rs.ok(Map.of("id", applyService.create(dto)));
+    }
+
+    /** 可备案器具(本机构 + 在用 + 强检),供备案登记选器具 */
+    @GetMapping(path = "/selectable-meters")
+    public Ps<Meter> selectableMeters(@RequestParam(required = false) String name,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "20") long pageSize) {
+        return Ps.ok(applyService.selectableMeters(name, page, pageSize));
     }
 
     /** 申请单详情 */

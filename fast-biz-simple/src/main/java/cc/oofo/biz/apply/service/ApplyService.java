@@ -1,27 +1,36 @@
 package cc.oofo.biz.apply.service;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-
-import java.util.Date;
 
 import cc.oofo.biz.apply.entity.Apply;
 import cc.oofo.biz.apply.entity.ApplyItem;
 import cc.oofo.biz.apply.entity.dto.ApplyAuditDto;
 import cc.oofo.biz.apply.entity.dto.ApplyConfirmDto;
+import cc.oofo.biz.apply.entity.dto.ApplyCreateDto;
 import cc.oofo.biz.apply.entity.query.ApplyQuery;
 import cc.oofo.biz.apply.mapper.ApplyItemMapper;
+import cc.oofo.biz.apply.mapper.ApplyMapper;
+import cc.oofo.biz.meter.entity.Meter;
+import cc.oofo.biz.meter.mapper.MeterMapper;
 import cc.oofo.biz.org.service.OrgNameResolver;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
+import cc.oofo.utils.context.AuditContextHolder;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -35,6 +44,8 @@ import lombok.RequiredArgsConstructor;
 public class ApplyService extends BaseService<Apply> {
 
     private final ApplyItemMapper applyItemMapper;
+    private final ApplyMapper applyMapper;
+    private final MeterMapper meterMapper;
     private final OrgNameResolver orgNameResolver;
 
     public Page<Apply> page(ApplyQuery query) {
@@ -107,6 +118,106 @@ public class ApplyService extends BaseService<Apply> {
         }
         item.setStrgResult(dto.getStrgResult());
         applyItemMapper.updateById(item);
+    }
+
+    /**
+     * 备案登记(新增备案单)。对照老 addApply:
+     * 申请单位=当前登录机构,单号自动生成(A+yyMMdd+流水),type 固定强检,审批状态 pending。
+     * 规则:器具非空 + 检定机构非空 + 器具须属本机构;建主表+明细+回写器具申请人/申请日期。返回新单 id。
+     */
+    @Transactional
+    public String create(ApplyCreateDto dto) {
+        if (dto.getMeterIds() == null || dto.getMeterIds().isEmpty()) {
+            throw new BizException("请添加备案器具");
+        }
+        if (!StringUtils.hasText(dto.getInstitId())) {
+            throw new BizException("请选择检定机构");
+        }
+        String applyOrgId = currentOrgId();
+        String userId = AuditContextHolder.getUserIdOrDefault(null);
+
+        Set<String> meterIds = dto.getMeterIds().stream()
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+        if (meterIds.isEmpty()) {
+            throw new BizException("请添加备案器具");
+        }
+        List<Meter> meters = meterMapper.selectBatchIds(meterIds);
+        if (meters.size() != meterIds.size()) {
+            throw new BizException("存在无效器具");
+        }
+        for (Meter m : meters) {
+            if (!applyOrgId.equals(m.getOrgId())) {
+                throw new BizException("仅可备案本机构器具:" + m.getName());
+            }
+        }
+
+        Apply apply = new Apply();
+        apply.setApplyNo(genApplyNo(applyOrgId));
+        apply.setApplyOrgId(applyOrgId);
+        apply.setInstitId(dto.getInstitId());
+        apply.setAuditStatus("pending");
+        apply.setInspeLocation(dto.getInspeLocation());
+        apply.setApplyPeo(userId);
+        apply.setOriginator(userId);
+        apply.setApplyDate(new Date());
+        apply.setOpinion(dto.getOpinion());
+        apply.setRemarks(dto.getRemarks());
+        apply.setAttachment(dto.getAttachment());
+        save(apply);
+
+        Date now = new Date();
+        for (String meterId : meterIds) {
+            ApplyItem item = new ApplyItem();
+            item.setApplyId(apply.getId());
+            item.setMeterId(meterId);
+            item.setAuditStatus("pending");
+            applyItemMapper.insert(item);
+            // 回写器具:申请人/申请日期(对照老 t_meters.applicant/applidate)
+            meterMapper.update(null, new UpdateWrapper<Meter>()
+                    .set("applicant", userId).set("appli_date", now).eq("id", meterId));
+        }
+        return apply.getId();
+    }
+
+    /** 可备案器具(本机构 + 在用 + 自身强检),供备案登记选器具 */
+    public Page<Meter> selectableMeters(String name, long page, long pageSize) {
+        QueryWrapper<Meter> qw = new QueryWrapper<Meter>()
+                .eq("org_id", currentOrgId())
+                .eq("trans_status", "in_use")
+                .eq("is_compulsory_meter", 1);
+        if (StringUtils.hasText(name)) {
+            qw.like("name", name);
+        }
+        return meterMapper.selectPage(new Page<>(page <= 0 ? 1 : page, pageSize <= 0 ? 20 : pageSize), qw);
+    }
+
+    /** 当前登录用户所属机构 */
+    private String currentOrgId() {
+        String userId = AuditContextHolder.getUserIdOrDefault(null);
+        if (!StringUtils.hasText(userId)) {
+            throw new BizException("未登录");
+        }
+        String orgId = applyMapper.selectUserOrgId(userId);
+        if (!StringUtils.hasText(orgId)) {
+            throw new BizException("当前用户未关联机构");
+        }
+        return orgId;
+    }
+
+    /** 生成备案单号 A+yyMMdd+4位流水(按机构最大单号末4位+1) */
+    private String genApplyNo(String applyOrgId) {
+        String prefix = "A" + new SimpleDateFormat("yyMMdd").format(new Date());
+        String max = applyMapper.selectMaxApplyNo(applyOrgId);
+        int seq = 1;
+        if (StringUtils.hasText(max) && max.length() >= 4) {
+            try {
+                seq = Integer.parseInt(max.substring(max.length() - 4)) + 1;
+            } catch (NumberFormatException ignore) {
+                // 末4位非数字 → 从1开始
+            }
+        }
+        return prefix + String.format("%04d", seq);
     }
 
 }
