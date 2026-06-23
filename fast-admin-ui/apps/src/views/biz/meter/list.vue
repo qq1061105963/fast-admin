@@ -209,7 +209,7 @@ function todo(name: string) {
     <ImportDrawer @success="onRefresh" />
     <BatchEditDrawer @success="onRefresh" />
     <PrintDrawer />
-    <Grid table-title="器具台账">
+    <Grid table-title="器具管理">
       <template #toolbar-tools>
         <div class="flex flex-wrap items-center gap-2">
           <Button @click="statDrawerApi.open()">台账统计</Button>
