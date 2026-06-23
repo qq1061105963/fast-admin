@@ -90,7 +90,7 @@ public class DelegateController {
 
     /** 可委托器具筛选(逾期未检 overdue / 即将到期 expiring / 任意 any) */
     @GetMapping(path = "/selectable-meters")
-    public Ps<Meter> selectableMeters(@RequestParam String orgId,
+    public Ps<Meter> selectableMeters(@RequestParam(required = false) String orgId,
             @RequestParam(defaultValue = "any") String mode,
             @RequestParam(required = false) Integer days,
             @RequestParam(defaultValue = "1") long page,

@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -28,6 +29,7 @@ import cc.oofo.biz.meter.entity.Meter;
 import cc.oofo.biz.meter.mapper.MeterMapper;
 import cc.oofo.biz.meter.service.MeterInfoResolver;
 import cc.oofo.biz.org.service.OrgNameResolver;
+import cc.oofo.utils.context.AuditContextHolder;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
 import lombok.RequiredArgsConstructor;
@@ -114,11 +116,10 @@ public class DelegateService extends BaseService<Delegate> {
      * mode:overdue 逾期未检(valid_date<今) / expiring 即将到期(今~今+days) / any 任意。
      */
     public Page<Meter> selectableMeters(String orgId, String mode, Integer days, long page, long pageSize) {
-        if (orgId == null || orgId.isEmpty()) {
-            throw new BizException("机构不能为空");
-        }
+        // orgId 缺省取当前登录机构(使用单位选自身器具);显式传入时以传入为准(兼容旧调用)
+        String effectiveOrgId = StringUtils.hasText(orgId) ? orgId : currentOrgId();
         QueryWrapper<Meter> qw = new QueryWrapper<Meter>()
-                .eq("org_id", orgId).eq("trans_status", "in_use").eq("quote", 0);
+                .eq("org_id", effectiveOrgId).eq("trans_status", "in_use").eq("quote", 0);
         Date now = new Date();
         if ("overdue".equals(mode)) {
             qw.isNotNull("valid_date").lt("valid_date", now);
@@ -137,7 +138,8 @@ public class DelegateService extends BaseService<Delegate> {
         }
         Delegate d = new Delegate();
         d.setOrderNo(genOrderNo());
-        d.setClientOrgId(dto.getClientOrgId());
+        // 委托单位固定取当前登录机构(对齐 apply,避免前端伪造越权;前端无需再传 clientOrgId)
+        d.setClientOrgId(currentOrgId());
         d.setVeriOrgId(dto.getVeriOrgId());
         d.setCheckType(dto.getCheckType());
         d.setInspeLocation(dto.getInspeLocation());
@@ -193,6 +195,19 @@ public class DelegateService extends BaseService<Delegate> {
     public void del(String id) {
         mustGet(id);
         removeById(id);
+    }
+
+    /** 当前登录用户所属机构(对齐 apply;新建委托/选器具默认归属本机构) */
+    private String currentOrgId() {
+        String userId = AuditContextHolder.getUserIdOrDefault(null);
+        if (!StringUtils.hasText(userId)) {
+            throw new BizException("未登录");
+        }
+        String orgId = meterMapper.selectUserOrgId(userId);
+        if (!StringUtils.hasText(orgId)) {
+            throw new BizException("当前用户未关联机构");
+        }
+        return orgId;
     }
 
     // ==================== 阶段3 操作栏(新委托单) ====================

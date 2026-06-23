@@ -46,13 +46,11 @@ export function useGridFormSchema(): VbenFormSchema[] {
   ];
 }
 
-/** 表格列 */
-export function useColumns(
-  onActionClick?: OnActionClickFn<BizDelegateApi.BizDelegate>,
-): VxeTableGridOptions<BizDelegateApi.BizDelegate>['columns'] {
+/** 主体列(各状态分页共用) */
+function baseColumns(): VxeTableGridOptions<BizDelegateApi.BizDelegate>['columns'] {
   return [
     { field: 'orderNo', title: '委托单号', width: 200, fixed: 'left' },
-    { field: 'dOrderNo', title: '使用单位单号', width: 200, showOverflow: 'tooltip' },
+    { field: 'veriOrgName', title: '检定机构', width: 180, showOverflow: 'tooltip' },
     {
       cellRender: { name: 'CellTag', options: ORDER_STATUS_OPTIONS },
       field: 'orderStatus', title: '状态', width: 120,
@@ -61,6 +59,15 @@ export function useColumns(
     { field: 'inspeDate', title: '送检日期', width: 160 },
     { field: 'acceptTime', title: '受理时间', width: 160 },
     { field: 'cpltTime', title: '完成时间', width: 160 },
+  ];
+}
+
+/** 表格列(受理中/已完成/已退回:详情 + 删除) */
+export function useColumns(
+  onActionClick?: OnActionClickFn<BizDelegateApi.BizDelegate>,
+): VxeTableGridOptions<BizDelegateApi.BizDelegate>['columns'] {
+  return [
+    ...baseColumns()!,
     {
       align: 'right',
       cellRender: {
@@ -73,6 +80,29 @@ export function useColumns(
       },
       field: 'operation', fixed: 'right', headerAlign: 'center',
       showOverflow: false, title: '操作', width: 140,
+    },
+  ];
+}
+
+/** 新委托单页表格列(详情 + 发送 + 删除) */
+export function useNewColumns(
+  onActionClick?: OnActionClickFn<BizDelegateApi.BizDelegate>,
+): VxeTableGridOptions<BizDelegateApi.BizDelegate>['columns'] {
+  return [
+    ...baseColumns()!,
+    {
+      align: 'right',
+      cellRender: {
+        attrs: { nameField: 'orderNo', nameTitle: '委托单', onClick: onActionClick },
+        name: 'CellOperation',
+        options: [
+          { code: 'detail', text: '详情' },
+          { code: 'send', text: '发送' },
+          { code: 'delete', authCode: 'biz:delegate:delete' },
+        ],
+      },
+      field: 'operation', fixed: 'right', headerAlign: 'center',
+      showOverflow: false, title: '操作', width: 180,
     },
   ];
 }
