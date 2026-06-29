@@ -10,6 +10,8 @@ export namespace BizOrgApi {
     id: string;
     /** 上级机构ID,顶级为 null */
     pid?: string;
+    /** 上级机构名称(列表展示,后端 enrich) */
+    pidName?: string;
     /** 祖级路径(id 逗号链) */
     ancestors?: string;
     /** 统一社会信用代码/单位代码 */

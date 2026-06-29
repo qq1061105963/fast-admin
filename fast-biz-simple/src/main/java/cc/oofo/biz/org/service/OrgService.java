@@ -2,10 +2,14 @@ package cc.oofo.biz.org.service;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -14,6 +18,7 @@ import cc.oofo.biz.org.entity.Org;
 import cc.oofo.biz.org.entity.dto.OrgAuditDto;
 import cc.oofo.biz.org.entity.dto.OrgSaveDto;
 import cc.oofo.biz.org.entity.query.OrgQuery;
+import cc.oofo.biz.org.mapper.OrgMapper;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
 
@@ -27,7 +32,24 @@ import cc.oofo.framework.exception.BizException;
 public class OrgService extends BaseService<Org> {
 
     public Page<Org> page(OrgQuery query) {
-        return page(query.getMPPage(), query.getQueryWrapper());
+        Page<Org> p = page(query.getMPPage(), query.getQueryWrapper());
+        enrichPidName(p.getRecords());
+        return p;
+    }
+
+    /** 列表 join 上级机构名(C7;走 selectNamesByIds @InterceptorIgnore 绕 F1,父级可能不在数据范围内) */
+    private void enrichPidName(List<Org> records) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        Set<String> pids = records.stream().map(Org::getPid)
+                .filter(StringUtils::hasText).collect(Collectors.toSet());
+        if (pids.isEmpty()) {
+            return;
+        }
+        Map<String, String> names = ((OrgMapper) baseMapper).selectNamesByIds(pids).stream()
+                .collect(Collectors.toMap(Org::getId, Org::getName, (a, b) -> a));
+        records.forEach(o -> o.setPidName(names.get(o.getPid())));
     }
 
     public List<Org> list(OrgQuery query) {

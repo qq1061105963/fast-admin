@@ -3,6 +3,7 @@ import type { OnActionClickFn, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { BizOrgApi } from '#/api/biz/org';
 
 import { z } from '#/adapter/form';
+import { checkOrgUnique } from '#/api/biz/org';
 import { listDictDataByType } from '#/api/system/dict';
 
 /**
@@ -84,6 +85,13 @@ export function useColumns(
       showOverflow: 'tooltip',
     },
     { field: 'orgCode', title: '单位代码', width: 180 },
+    {
+      field: 'pidName',
+      title: '上级机构',
+      width: 160,
+      showOverflow: 'tooltip',
+      formatter: ({ cellValue }: any) => cellValue || '—',
+    },
     { field: 'areaCode', title: '行政区域', width: 100 },
     {
       cellRender: { name: 'CellTag', options: AUDIT_STATUS_OPTIONS },
@@ -137,9 +145,10 @@ function divider(title: string): VbenFormSchema {
 }
 
 /**
- * 新增/编辑表单 schema(对应 OrgSaveDto)
+ * 新增/编辑表单 schema(对应 OrgSaveDto)。
+ * @param getExcludeId 编辑态返回当前机构 id,实时查重时排除自身;新增态返回 undefined。
  */
-export function useSchema(): VbenFormSchema[] {
+export function useSchema(getExcludeId?: () => string | undefined): VbenFormSchema[] {
   return [
     divider('基本信息'),
     {
@@ -147,13 +156,27 @@ export function useSchema(): VbenFormSchema[] {
       fieldName: 'name',
       label: '单位名称',
       formItemClass: 'col-span-2',
-      rules: z.string().min(2, '单位名称不能少于2个字符'),
+      rules: z
+        .string()
+        .min(2, '单位名称不能少于2个字符')
+        .refine(
+          async (v) => (await checkOrgUnique('name', v, getExcludeId?.())).unique,
+          '单位名称已存在',
+        ),
     },
     {
       component: 'Input',
       fieldName: 'orgCode',
       label: '单位代码',
       help: '统一社会信用代码/单位代码',
+      rules: z
+        .string()
+        .optional()
+        .refine(
+          async (v) =>
+            !v || (await checkOrgUnique('orgCode', v, getExcludeId?.())).unique,
+          '统一社会信用代码已存在',
+        ),
     },
     {
       component: 'Input',

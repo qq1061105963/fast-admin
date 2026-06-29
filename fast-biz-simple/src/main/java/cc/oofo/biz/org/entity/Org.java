@@ -3,6 +3,7 @@ package cc.oofo.biz.org.entity;
 import java.math.BigDecimal;
 import java.util.Date;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import cc.oofo.framework.core.entity.BaseEntity;
@@ -109,5 +110,9 @@ public class Org extends BaseEntity<Org> {
 
     /** 单位简介 */
     private String introduction;
+
+    /** 上级机构名称(列表展示,非持久;C7 page 后 enrich) */
+    @TableField(exist = false)
+    private String pidName;
 
 }

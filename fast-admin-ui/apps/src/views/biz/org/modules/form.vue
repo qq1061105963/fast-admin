@@ -20,7 +20,7 @@ const getTitle = computed(() => {
 
 const [Form, formApi] = useVbenForm({
   layout: 'vertical',
-  schema: useSchema(),
+  schema: useSchema(() => formData.value?.id),
   showDefaultActions: false,
   wrapperClass: 'grid-cols-2',
 });
