@@ -136,14 +136,23 @@ public class DelegateService extends BaseService<Delegate> {
         if (dto.getMeterIds() == null || dto.getMeterIds().isEmpty()) {
             throw new BizException("请选择委托器具");
         }
+        if (!StringUtils.hasText(dto.getVeriOrgId())) {
+            throw new BizException("请选择检定机构");
+        }
         Delegate d = new Delegate();
+        // 复刻老表单字段:同名字段整体拷贝(veriOrgId/depNumber/orderType/checkType/inspeLocation/
+        // 各是否·方式/联系人邮箱地址电话手机号/邮编/备注),日期与登录机构单独处理
+        org.springframework.beans.BeanUtils.copyProperties(dto, d, "planSendTime", "reqCpltTime", "clientOrgId");
+        Date planTime = parseDate(dto.getPlanSendTime());
+        Date reqTime = parseDate(dto.getReqCpltTime());
+        if (planTime != null && reqTime != null && planTime.after(reqTime)) {
+            throw new BizException("预计送出时间不能比要求检出时间晚");
+        }
+        d.setPlanSendTime(planTime);
+        d.setReqCpltTime(reqTime);
         d.setOrderNo(genOrderNo());
         // 委托单位固定取当前登录机构(对齐 apply,避免前端伪造越权;前端无需再传 clientOrgId)
         d.setClientOrgId(currentOrgId());
-        d.setVeriOrgId(dto.getVeriOrgId());
-        d.setCheckType(dto.getCheckType());
-        d.setInspeLocation(dto.getInspeLocation());
-        d.setRemarks(dto.getRemarks());
         d.setOrderStatus("created");
         save(d);
         for (String mid : dto.getMeterIds()) {
@@ -208,6 +217,22 @@ public class DelegateService extends BaseService<Delegate> {
             throw new BizException("当前用户未关联机构");
         }
         return orgId;
+    }
+
+    /** 解析前端日期(yyyy-MM-dd;空返回 null) */
+    private Date parseDate(String s) {
+        if (!StringUtils.hasText(s)) {
+            return null;
+        }
+        String v = s.trim();
+        if (v.length() > 10) {
+            v = v.substring(0, 10);
+        }
+        try {
+            return new SimpleDateFormat("yyyy-MM-dd").parse(v);
+        } catch (java.text.ParseException e) {
+            throw new BizException("日期格式不正确:" + s);
+        }
     }
 
     // ==================== 阶段3 操作栏(新委托单) ====================

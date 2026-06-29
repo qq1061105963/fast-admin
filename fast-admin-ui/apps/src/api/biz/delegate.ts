@@ -69,20 +69,22 @@ async function deleteDelegate(id: string) {
   return requestClient.delete(`${BaseUrl}/${id}`);
 }
 
-/** 新建委托单(使用单位;clientOrgId 后端取登录机构,返回 { id }) */
-async function createDelegate(data: {
-  checkType?: string;
-  inspeLocation?: string;
-  meterIds: string[];
-  remarks?: string;
-  veriOrgId: string;
-}) {
+/** 新建委托单(使用单位;完全复刻老表单;clientOrgId 后端取登录机构,返回 { id }) */
+async function createDelegate(data: Recordable<any> & { meterIds: string[]; veriOrgId: string }) {
   return requestClient.post<{ id: string }>(BaseUrl, data);
 }
 
 /** 可委托器具(本机构+在用+未占用;mode=overdue/expiring/any),分页 { items, total } */
 async function getSelectableMeters(params: Recordable<any>) {
   return requestClient.get(`${BaseUrl}/selectable-meters`, { params });
+}
+
+/** 按机构取部门(委托新增"检定单位部门"下拉;绕 F1) */
+async function getDeptsByOrg(orgId: string) {
+  return requestClient.get<Array<{ id: string; name: string }>>(
+    `/biz/dept/by-org`,
+    { params: { orgId } },
+  );
 }
 
 /** 发送委托单(created → sent) */
@@ -158,6 +160,7 @@ export {
   getDelegateDetail,
   getDelegateItems,
   getDelegatePage,
+  getDeptsByOrg,
   getSelectableMeters,
   receiveDelegate,
   refuseDelegate,

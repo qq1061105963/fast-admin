@@ -31,6 +31,11 @@ public class DeptService extends BaseService<Dept> {
         return list(query.getQueryWrapper());
     }
 
+    /** 按机构取部门(绕 F1,委托新增"检定单位部门"下拉) */
+    public List<Dept> byOrg(String orgId) {
+        return ((cc.oofo.biz.dept.mapper.DeptMapper) baseMapper).selectByOrg(orgId);
+    }
+
     public void add(DeptSaveDto dto) {
         Dept entity = new Dept();
         BeanUtils.copyProperties(dto, entity);

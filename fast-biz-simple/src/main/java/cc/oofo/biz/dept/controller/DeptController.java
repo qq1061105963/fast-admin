@@ -43,6 +43,12 @@ public class DeptController {
         return Rs.ok(deptService.list(query));
     }
 
+    /** 按机构取部门(委托新增"检定单位部门"下拉;绕 F1) */
+    @GetMapping(path = "/by-org")
+    public Rs<List<Dept>> byOrg(@org.springframework.web.bind.annotation.RequestParam String orgId) {
+        return Rs.ok(deptService.byOrg(orgId));
+    }
+
     @PostMapping
     public Rs<Void> add(@RequestBody DeptSaveDto dto) {
         deptService.add(dto);
