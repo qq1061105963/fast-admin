@@ -16,7 +16,7 @@ import {
   sendDelegate,
 } from '#/api/biz/delegate';
 
-import { useColumns, useGridFormSchema, useNewColumns } from '../data';
+import { useColumns, useGridFormSchema } from '../data';
 import Create from './create.vue';
 import Detail from './detail.vue';
 
@@ -44,9 +44,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     collapsed: false,
   },
   gridOptions: {
-    columns: props.showCreate
-      ? useNewColumns(onActionClick)
-      : useColumns(onActionClick),
+    columns: useColumns(props.statusGroup, onActionClick),
     height: 'auto',
     keepSource: true,
     proxyConfig: {

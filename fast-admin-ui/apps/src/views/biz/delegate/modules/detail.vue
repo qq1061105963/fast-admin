@@ -6,6 +6,7 @@ import type {
 
 import { computed, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { useVbenDrawer } from '@vben/common-ui';
 
 import {
@@ -37,10 +38,18 @@ import {
 import { getInstitutions } from '#/api/biz/org';
 
 import {
+  CHECK_TYPE_OPTIONS,
   CONFM_OPTIONS,
   DETAIL_STATUS_OPTIONS,
+  EXT_WAY_OPTIONS,
+  INSPE_LOCATION_OPTIONS,
+  INSTIT_ROLES,
+  optLabel,
   ORDER_STATUS_OPTIONS,
+  ORDER_TYPE_OPTIONS,
+  PAYMENT_WAY_OPTIONS,
   RECEIVE_STATUS_OPTIONS,
+  YESNO_OPTIONS,
 } from '../data';
 
 interface DrawerCtx {
@@ -60,23 +69,33 @@ const statusTag = computed(() =>
 // 动作按归属拆分:
 // 「新委托单(created)」= 使用单位侧动作(发送/编辑/克隆/移除器具),对齐老 DelegateMaster;
 // 「受理中(sent/received/accepted/assigned)」= 检定机构侧 B6 流程(受理/收货/派岗/完检/退回)。
+const { hasAccessByRoles } = useAccess();
+/** 当前用户是否检定机构侧角色(B6 受理/收货/派岗/完检/退回 仅其可操作) */
+const isInstit = computed(() => hasAccessByRoles(INSTIT_ROLES));
+const PROCESSING = ['sent', 'received', 'accepted', 'assigned'];
 // 使用单位侧(仅 created)
 const canSend = computed(() => data.value?.orderStatus === 'created');
 const canEdit = computed(() => data.value?.orderStatus === 'created');
 const removable = computed(() => data.value?.orderStatus === 'created');
-// 检定机构侧 B6(均不含 created;受理作用于已发送单)
-const canAccept = computed(() => data.value?.orderStatus === 'sent');
-const canReceive = computed(() => data.value?.orderStatus === 'accepted');
-const canAssign = computed(() =>
-  ['accepted', 'received'].includes(data.value?.orderStatus ?? ''),
+// 克隆:受理中(processing)不显示
+const canClone = computed(
+  () => !PROCESSING.includes(data.value?.orderStatus ?? ''),
 );
-const canComplete = computed(() =>
-  ['accepted', 'assigned', 'received'].includes(data.value?.orderStatus ?? ''),
+// 检定机构侧 B6(均不含 created;且仅检定机构角色可操作)
+const canAccept = computed(
+  () => isInstit.value && data.value?.orderStatus === 'sent',
 );
-const canRefuse = computed(() =>
-  ['sent', 'received', 'accepted', 'assigned'].includes(
-    data.value?.orderStatus ?? '',
-  ),
+const canReceive = computed(
+  () => isInstit.value && data.value?.orderStatus === 'accepted',
+);
+const canAssign = computed(
+  () => isInstit.value && ['accepted', 'received'].includes(data.value?.orderStatus ?? ''),
+);
+const canComplete = computed(
+  () => isInstit.value && ['accepted', 'assigned', 'received'].includes(data.value?.orderStatus ?? ''),
+);
+const canRefuse = computed(
+  () => isInstit.value && PROCESSING.includes(data.value?.orderStatus ?? ''),
 );
 
 function tagOf(opts: any[], v?: string) {
@@ -285,26 +304,44 @@ const [Drawer, drawerApi] = useVbenDrawer({
   <Drawer title="委托单详情" class="w-[900px]">
     <Descriptions
       v-if="data"
-      :column="2"
+      :column="3"
       bordered
       size="small"
-      :label-style="{ width: '110px' }"
+      :label-style="{ width: '108px' }"
     >
       <DescriptionsItem label="委托单号">{{ show(data.orderNo) }}</DescriptionsItem>
-      <DescriptionsItem label="使用单位单号">{{ show(data.dOrderNo) }}</DescriptionsItem>
       <DescriptionsItem label="状态">
         <Tag v-if="statusTag" :color="statusTag.color">{{ statusTag.label }}</Tag>
         <span v-else>{{ show(data.orderStatus) }}</span>
       </DescriptionsItem>
-      <DescriptionsItem label="送检方式">{{ show(data.inspeLocation) }}</DescriptionsItem>
+      <DescriptionsItem label="检定机构">{{ show(data.veriOrgName) }}</DescriptionsItem>
+      <DescriptionsItem label="委托类型">{{ optLabel(ORDER_TYPE_OPTIONS, data.orderType) }}</DescriptionsItem>
+      <DescriptionsItem label="送检类型">{{ optLabel(CHECK_TYPE_OPTIONS, data.checkType) }}</DescriptionsItem>
+      <DescriptionsItem label="送检方式">{{ optLabel(INSPE_LOCATION_OPTIONS, data.inspeLocation) }}</DescriptionsItem>
+      <DescriptionsItem label="联系人">{{ show(data.contactPerson) }}</DescriptionsItem>
+      <DescriptionsItem label="联系电话">{{ show(data.contactPhone) }}</DescriptionsItem>
+      <DescriptionsItem label="手机号">{{ show(data.mobilePhone) }}</DescriptionsItem>
+      <DescriptionsItem label="邮箱">{{ show(data.contactEmail) }}</DescriptionsItem>
+      <DescriptionsItem label="邮编">{{ show(data.postCode) }}</DescriptionsItem>
+      <DescriptionsItem label="付款方式">{{ optLabel(PAYMENT_WAY_OPTIONS, data.paymentWay) }}</DescriptionsItem>
+      <DescriptionsItem label="单位地址" :span="3">{{ show(data.orgAddress) }}</DescriptionsItem>
+      <DescriptionsItem label="预计送出时间">{{ show(data.planSendTime) }}</DescriptionsItem>
+      <DescriptionsItem label="要求检出时间">{{ show(data.reqCpltTime) }}</DescriptionsItem>
       <DescriptionsItem label="送检日期">{{ show(data.inspeDate) }}</DescriptionsItem>
       <DescriptionsItem label="受理时间">{{ show(data.acceptTime) }}</DescriptionsItem>
       <DescriptionsItem label="派岗时间">{{ show(data.sendTime) }}</DescriptionsItem>
       <DescriptionsItem label="完成时间">{{ show(data.cpltTime) }}</DescriptionsItem>
-      <DescriptionsItem label="检定部门">{{ show(data.depNumber) }}</DescriptionsItem>
+      <DescriptionsItem label="是否需要合同">{{ optLabel(YESNO_OPTIONS, data.needContract) }}</DescriptionsItem>
+      <DescriptionsItem label="是否需要调修">{{ optLabel(YESNO_OPTIONS, data.needRepair) }}</DescriptionsItem>
+      <DescriptionsItem label="是否需要加快">{{ optLabel(YESNO_OPTIONS, data.isUrgent) }}</DescriptionsItem>
+      <DescriptionsItem label="包装箱存放">{{ optLabel(YESNO_OPTIONS, data.isPackaged) }}</DescriptionsItem>
+      <DescriptionsItem label="出具结论">{{ optLabel(YESNO_OPTIONS, data.toGiveConclusion) }}</DescriptionsItem>
+      <DescriptionsItem label="出具复校准日期">{{ optLabel(YESNO_OPTIONS, data.toGiveValidate) }}</DescriptionsItem>
+      <DescriptionsItem label="证书提取方式">{{ optLabel(EXT_WAY_OPTIONS, data.certiExtWay) }}</DescriptionsItem>
+      <DescriptionsItem label="器具提取方式">{{ optLabel(EXT_WAY_OPTIONS, data.meterExtWay) }}</DescriptionsItem>
       <DescriptionsItem label="数据来源">{{ show(data.whereFrom) }}</DescriptionsItem>
-      <DescriptionsItem label="退回原因" :span="2">{{ show(data.refuseReason) }}</DescriptionsItem>
-      <DescriptionsItem label="备注" :span="2">{{ show(data.remarks) }}</DescriptionsItem>
+      <DescriptionsItem label="退回原因" :span="3">{{ show(data.refuseReason) }}</DescriptionsItem>
+      <DescriptionsItem label="备注" :span="3">{{ show(data.remarks) }}</DescriptionsItem>
     </Descriptions>
 
     <!-- 工作流操作 -->
@@ -331,7 +368,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       </Popconfirm>
       <!-- 阶段3 操作栏 -->
       <Button v-if="canEdit" :loading="acting" @click="openEdit">编辑</Button>
-      <Button :loading="acting" @click="onClone">克隆</Button>
+      <Button v-if="canClone" :loading="acting" @click="onClone">克隆</Button>
     </div>
 
     <div class="mb-2 mt-2 flex items-center justify-between">

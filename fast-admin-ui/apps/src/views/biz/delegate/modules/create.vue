@@ -21,39 +21,20 @@ import {
 } from '#/api/biz/delegate';
 import { getInstitutions } from '#/api/biz/org';
 
+import {
+  CHECK_TYPE_OPTIONS as CHECK_TYPE,
+  EXT_WAY_OPTIONS as EXT_WAY,
+  INSPE_LOCATION_OPTIONS as INSPE_LOCATION,
+  ORDER_TYPE_OPTIONS as ORDER_TYPE,
+  PAYMENT_WAY_OPTIONS as PAYMENT_WAY,
+  YESNO_OPTIONS as YESNO,
+} from '../data';
+
 interface DrawerCtx {
   onRefresh?: () => void;
 }
 
 let onRefresh: (() => void) | undefined;
-
-// ---------- 选项(复刻老 delegate_list.jsp 魔数值)----------
-const YESNO = [
-  { label: '否', value: '1' },
-  { label: '是', value: '2' },
-];
-const EXT_WAY = [
-  { label: '自提', value: '1' },
-  { label: '邮寄', value: '2' },
-];
-const ORDER_TYPE = [
-  { label: '逾期未检', value: '1' },
-  { label: '即将到期', value: '2' },
-];
-const CHECK_TYPE = [
-  { label: '检定', value: '1' },
-  { label: '校准', value: '2' },
-  { label: '检测', value: '3' },
-];
-const INSPE_LOCATION = [
-  { label: '自送检', value: '1' },
-  { label: '邮寄送检', value: '2' },
-  { label: '到现场检', value: '3' },
-];
-const PAYMENT_WAY = [
-  { label: '现金', value: '1' },
-  { label: '银行转账', value: '2' },
-];
 
 // ---------- 表单(默认值取各选项首项,复刻老表单)----------
 function blankForm() {
@@ -173,6 +154,19 @@ async function onSubmit() {
       message.warning(`请填写${label}`);
       return;
     }
+  }
+  // 格式校验
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail)) {
+    message.warning('邮箱格式不正确');
+    return;
+  }
+  if (!/^1\d{10}$/.test(form.mobilePhone)) {
+    message.warning('手机号应为 11 位数字');
+    return;
+  }
+  if (form.postCode && !/^\d{6}$/.test(form.postCode)) {
+    message.warning('邮编应为 6 位数字');
+    return;
   }
   if (selectedKeys.value.length === 0) {
     message.warning('请至少勾选一台委托器具');
