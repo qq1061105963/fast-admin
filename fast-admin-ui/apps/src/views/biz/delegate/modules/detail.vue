@@ -31,6 +31,7 @@ import {
   receiveDelegate,
   refuseDelegate,
   removeDelegateItems,
+  sendDelegate,
   updateDelegate,
 } from '#/api/biz/delegate';
 import { getInstitutions } from '#/api/biz/org';
@@ -56,10 +57,15 @@ let onRefresh: (() => void) | undefined;
 const statusTag = computed(() =>
   ORDER_STATUS_OPTIONS.find((o) => o.value === data.value?.orderStatus),
 );
-// 可受理(初始态)/ 可完检(已受理或已派岗)
-const canAccept = computed(() =>
-  ['created', 'received', 'sent', undefined].includes(data.value?.orderStatus),
-);
+// 动作按归属拆分:
+// 「新委托单(created)」= 使用单位侧动作(发送/编辑/克隆/移除器具),对齐老 DelegateMaster;
+// 「受理中(sent/received/accepted/assigned)」= 检定机构侧 B6 流程(受理/收货/派岗/完检/退回)。
+// 使用单位侧(仅 created)
+const canSend = computed(() => data.value?.orderStatus === 'created');
+const canEdit = computed(() => data.value?.orderStatus === 'created');
+const removable = computed(() => data.value?.orderStatus === 'created');
+// 检定机构侧 B6(均不含 created;受理作用于已发送单)
+const canAccept = computed(() => data.value?.orderStatus === 'sent');
 const canReceive = computed(() => data.value?.orderStatus === 'accepted');
 const canAssign = computed(() =>
   ['accepted', 'received'].includes(data.value?.orderStatus ?? ''),
@@ -67,10 +73,11 @@ const canAssign = computed(() =>
 const canComplete = computed(() =>
   ['accepted', 'assigned', 'received'].includes(data.value?.orderStatus ?? ''),
 );
-const canRefuse = computed(() => data.value?.orderStatus !== 'completed');
-// 阶段3:仅「新委托单(created)」可编辑头 / 移除器具;克隆任意状态可用
-const canEdit = computed(() => data.value?.orderStatus === 'created');
-const removable = computed(() => data.value?.orderStatus === 'created');
+const canRefuse = computed(() =>
+  ['sent', 'received', 'accepted', 'assigned'].includes(
+    data.value?.orderStatus ?? '',
+  ),
+);
 
 function tagOf(opts: any[], v?: string) {
   return opts.find((o) => o.value === v);
@@ -199,6 +206,9 @@ async function runAction(fn: () => Promise<any>, okMsg: string) {
   }
 }
 
+function onSend() {
+  runAction(() => sendDelegate(data.value!.id), '已发送');
+}
 function onAccept() {
   runAction(() => acceptDelegate(data.value!.id), '受理成功');
 }
@@ -299,6 +309,15 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
     <!-- 工作流操作 -->
     <div class="my-3 flex flex-wrap gap-2">
+      <!-- 使用单位侧(新委托单 created):发送/编辑/克隆/移除器具 -->
+      <Popconfirm
+        v-if="canSend"
+        title="发送该委托单?发送后进入受理流程,不可再编辑"
+        @confirm="onSend"
+      >
+        <Button type="primary" :loading="acting">发送</Button>
+      </Popconfirm>
+      <!-- 检定机构侧 B6 流程 -->
       <Popconfirm v-if="canAccept" title="受理该委托单全部明细?" @confirm="onAccept">
         <Button type="primary" :loading="acting">受理</Button>
       </Popconfirm>
