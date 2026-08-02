@@ -1,23 +1,13 @@
 <script lang="ts" setup>
+import type { TableColumnsType } from 'ant-design-vue';
+
 import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import {
-  Button,
-  Card,
-  DatePicker,
-  Input,
-  message,
-  Select,
-  Table,
-  Tag,
-} from 'ant-design-vue';
+import { Button, Card, DatePicker, Input, message, Select, Table, Tag } from 'ant-design-vue';
 
-import {
-  exportVerificationLedger,
-  getVerificationLedger,
-} from '#/api/biz/stat';
+import { exportVerificationLedger, getVerificationLedger } from '#/api/biz/stat';
 import { listDictDataByType } from '#/api/system/dict';
 
 const { RangePicker } = DatePicker;
@@ -62,7 +52,7 @@ const usageMap = ref<Record<string, string>>({});
 const majorOptions = ref<Array<{ label: string; value: string }>>([]);
 const usageOptions = ref<Array<{ label: string; value: string }>>([]);
 
-const columns = [
+const columns: TableColumnsType = [
   { title: '委托单号', dataIndex: 'orderNo', width: 150, fixed: 'left', ellipsis: true },
   { title: '使用单位', dataIndex: 'orgName', width: 180, ellipsis: true },
   { title: '辖区', dataIndex: 'areaCode', width: 90 },
@@ -118,7 +108,11 @@ function onTableChange(pag: any) {
 }
 
 async function onExport() {
-  const hide = message.loading({ content: '正在导出检定台账...', duration: 0, key: 'ledger_export' });
+  const hide = message.loading({
+    content: '正在导出检定台账...',
+    duration: 0,
+    key: 'ledger_export',
+  });
   try {
     exporting.value = true;
     const blob = (await exportVerificationLedger(queryParams())) as unknown as Blob;
@@ -188,12 +182,7 @@ onMounted(async () => {
           class="w-40"
           placeholder="用途"
         />
-        <Input
-          v-model:value="filters.area"
-          allow-clear
-          class="w-32"
-          placeholder="辖区码前缀"
-        />
+        <Input v-model:value="filters.area" allow-clear class="w-32" placeholder="辖区码前缀" />
         <RangePicker
           v-model:value="range"
           value-format="YYYY-MM-DD"
@@ -232,13 +221,19 @@ onMounted(async () => {
             {{ usageMap[record.usageCode] ?? record.usageCode ?? '-' }}
           </template>
           <template v-else-if="column.key === 'detailStatus'">
-            <Tag v-if="tagOf(STATUS_OPTIONS, record.detailStatus)" :color="tagOf(STATUS_OPTIONS, record.detailStatus).color">
+            <Tag
+              v-if="tagOf(STATUS_OPTIONS, record.detailStatus)"
+              :color="tagOf(STATUS_OPTIONS, record.detailStatus).color"
+            >
               {{ tagOf(STATUS_OPTIONS, record.detailStatus).label }}
             </Tag>
             <span v-else>{{ record.detailStatus ?? '-' }}</span>
           </template>
           <template v-else-if="column.key === 'confmConclusion'">
-            <Tag v-if="tagOf(CONFM_OPTIONS, record.confmConclusion)" :color="tagOf(CONFM_OPTIONS, record.confmConclusion).color">
+            <Tag
+              v-if="tagOf(CONFM_OPTIONS, record.confmConclusion)"
+              :color="tagOf(CONFM_OPTIONS, record.confmConclusion).color"
+            >
               {{ tagOf(CONFM_OPTIONS, record.confmConclusion).label }}
             </Tag>
             <span v-else>-</span>

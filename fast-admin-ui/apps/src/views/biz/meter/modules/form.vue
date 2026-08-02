@@ -1,8 +1,10 @@
 <script lang="ts" setup>
 import type { Rule } from 'ant-design-vue/es/form';
 
-import type { BizMeterApi } from '#/api/biz/meter';
 import type { FormField } from '../data';
+
+import type { BizCertApi } from '#/api/biz/cert';
+import type { BizMeterApi } from '#/api/biz/meter';
 
 import { computed, reactive, ref } from 'vue';
 
@@ -22,21 +24,9 @@ import {
   Upload,
 } from 'ant-design-vue';
 
-import type { BizCertApi } from '#/api/biz/cert';
-
-import {
-  addCert,
-  deleteCert,
-  listCertByMeter,
-  uploadCertFile,
-} from '#/api/biz/cert';
+import { addCert, deleteCert, listCertByMeter, uploadCertFile } from '#/api/biz/cert';
+import { addMeter, getMeterCategories, getMeterClasses, updateMeter } from '#/api/biz/meter';
 import { getInstitutions } from '#/api/biz/org';
-import {
-  addMeter,
-  getMeterCategories,
-  getMeterClasses,
-  updateMeter,
-} from '#/api/biz/meter';
 import { listDictDataByType } from '#/api/system/dict';
 
 import { FORM_SECTIONS } from '../data';
@@ -81,7 +71,7 @@ const rules = computed<Record<string, Rule[]>>(() => {
       if (f.field === 'facCode') {
         list.push({
           validator: (_r: any, v: string) =>
-            !v || (!/[一-龥]/.test(v) && !v.includes(' '))
+            !v || (!/\p{Unified_Ideograph}/u.test(v) && !v.includes(' '))
               ? Promise.resolve()
               : Promise.reject(new Error('出厂编号不能含汉字或空格')),
           trigger: 'blur',
@@ -95,9 +85,7 @@ const rules = computed<Record<string, Rule[]>>(() => {
 
 async function loadOptions() {
   const types = new Set<string>();
-  FORM_SECTIONS.forEach((s) =>
-    s.fields.forEach((f) => f.dictType && types.add(f.dictType)),
-  );
+  FORM_SECTIONS.forEach((s) => s.fields.forEach((f) => f.dictType && types.add(f.dictType)));
   await Promise.all([
     ...[...types].map(async (t) => {
       if (!dictMap[t]) {
@@ -109,13 +97,19 @@ async function loadOptions() {
       }
     }),
     categories.value.length === 0
-      ? getMeterCategories().then((d) => (categories.value = d || [])).catch(() => {})
+      ? getMeterCategories()
+          .then((d) => (categories.value = d || []))
+          .catch(() => {})
       : Promise.resolve(),
     allClasses.value.length === 0
-      ? getMeterClasses().then((d) => (allClasses.value = d || [])).catch(() => {})
+      ? getMeterClasses()
+          .then((d) => (allClasses.value = d || []))
+          .catch(() => {})
       : Promise.resolve(),
     institutions.value.length === 0
-      ? getInstitutions().then((d) => (institutions.value = d || [])).catch(() => {})
+      ? getInstitutions()
+          .then((d) => (institutions.value = d || []))
+          .catch(() => {})
       : Promise.resolve(),
   ]);
 }
@@ -195,7 +189,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
   async onOpenChange(isOpen) {
     if (!isOpen) return;
     await loadOptions();
-    const data = drawerApi.getData<BizMeterApi.BizMeter | null>();
+    const data = drawerApi.getData<BizMeterApi.BizMeter>();
     editId.value = data?.id;
     resetForm(data);
     activeKeys.value = ['base', 'manage', 'trace', 'cert'];
@@ -230,38 +224,19 @@ function beforeCert(file: File) {
 }
 function removeCert(file: any) {
   const i = certFiles.value.findIndex((f) => f === file || f.name === file.name);
-  if (i >= 0) certFiles.value.splice(i, 1);
+  if (i !== -1) certFiles.value.splice(i, 1);
 }
 </script>
 
 <template>
   <Drawer :title="getTitle">
-    <Form
-      ref="formRef"
-      :model="form"
-      :rules="rules"
-      layout="vertical"
-      class="px-2"
-    >
-      <Collapse v-model:activeKey="activeKeys" :bordered="false">
-        <CollapsePanel
-          v-for="section in FORM_SECTIONS"
-          :key="section.key"
-          :header="section.title"
-        >
+    <Form ref="formRef" :model="form" :rules="rules" layout="vertical" class="px-2">
+      <Collapse v-model:active-key="activeKeys" :bordered="false">
+        <CollapsePanel v-for="section in FORM_SECTIONS" :key="section.key" :header="section.title">
           <div class="grid grid-cols-1 gap-x-4 md:grid-cols-3">
             <template v-for="f in section.fields" :key="f.field">
-              <FormItem
-                v-if="isShown(f)"
-                :label="f.label"
-                :name="f.field"
-                :help="f.help"
-              >
-                <Input
-                  v-if="f.type === 'input'"
-                  v-model:value="form[f.field]"
-                  allow-clear
-                />
+              <FormItem v-if="isShown(f)" :label="f.label" :name="f.field" :help="f.help">
+                <Input v-if="f.type === 'input'" v-model:value="form[f.field]" allow-clear />
                 <InputNumber
                   v-else-if="f.type === 'number'"
                   v-model:value="form[f.field]"

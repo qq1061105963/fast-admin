@@ -70,8 +70,8 @@ function onTableChange(pag: any) {
   loadMeters();
 }
 
-function onSelectChange(keys: string[]) {
-  selectedKeys.value = keys;
+function onSelectChange(keys: Array<number | string>) {
+  selectedKeys.value = keys.map(String);
 }
 
 async function onSubmit() {
@@ -124,9 +124,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
   <Drawer title="备案登记" class="w-[860px]" confirm-text="提交登记">
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
-        <span class="w-24 text-right">
-          <span class="text-red-500">*</span> 检定机构
-        </span>
+        <span class="w-24 text-right"> <span class="text-red-500">*</span> 检定机构 </span>
         <Select
           v-model:value="institId"
           :options="institOptions"

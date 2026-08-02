@@ -30,7 +30,7 @@ function saveBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(url);
 }
 
-async function onDownload(row: BizCertApi.BizCert) {
+async function onDownload(row: Record<string, any>) {
   if (!row.fileId) {
     message.warning('该证书为历史数据,文件待 E1 物理搬运后才可下载');
     return;
@@ -64,7 +64,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 </script>
 
 <template>
-  <Drawer :title="`器具证书${meterName ? ' · ' + meterName : ''}`">
+  <Drawer :title="`器具证书${meterName ? ` · ${meterName}` : ''}`">
     <Table
       :columns="columns"
       :data-source="list"

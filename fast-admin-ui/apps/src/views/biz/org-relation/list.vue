@@ -5,15 +5,7 @@ import { onMounted, ref } from 'vue';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
-import {
-  Button,
-  Input,
-  message,
-  Modal,
-  Select,
-  Table,
-  Tag,
-} from 'ant-design-vue';
+import { Button, Input, message, Modal, Select, Table, Tag } from 'ant-design-vue';
 
 import { getMyRelations, unbindOrgRelations } from '#/api/biz/org-relation';
 
@@ -49,8 +41,22 @@ async function load() {
   }
 }
 
-function onSelectChange(keys: string[]) {
-  selectedKeys.value = keys;
+function onSelectChange(keys: Array<number | string>) {
+  selectedKeys.value = keys.map(String);
+}
+
+function cellValue(
+  record: Record<string, any>,
+  dataIndex?: number | readonly (number | string)[] | string,
+) {
+  if (dataIndex === undefined) return '-';
+  let value: any = record;
+  if (Array.isArray(dataIndex)) {
+    for (const key of dataIndex) value = value?.[key];
+  } else {
+    value = record[dataIndex as number | string];
+  }
+  return value ?? '-';
 }
 
 const [AddDrawer, addDrawerApi] = useVbenDrawer({
@@ -109,7 +115,7 @@ onMounted(load);
           :disabled="selectedKeys.length === 0"
           @click="onUnbind(selectedKeys, `选中 ${selectedKeys.length} 个审批单位`)"
         >
-          批量解绑{{ selectedKeys.length ? `(${selectedKeys.length})` : '' }}
+          批量解绑{{ selectedKeys.length > 0 ? `(${selectedKeys.length})` : '' }}
         </Button>
       </div>
     </div>
@@ -129,13 +135,13 @@ onMounted(load);
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'relType'">
-          <Tag v-if="relTypeTag(record.relType)" :color="relTypeTag(record.relType).color">
-            {{ relTypeTag(record.relType).label }}
+          <Tag v-if="relTypeTag(record.relType)" :color="relTypeTag(record.relType)?.color">
+            {{ relTypeTag(record.relType)?.label }}
           </Tag>
           <span v-else>{{ record.relType ?? '-' }}</span>
         </template>
         <template v-else>
-          {{ record[column.dataIndex] ?? '-' }}
+          {{ cellValue(record, column.dataIndex) }}
         </template>
       </template>
     </Table>

@@ -14,11 +14,7 @@ import {
   Table,
 } from 'ant-design-vue';
 
-import {
-  createDelegate,
-  getDeptsByOrg,
-  getSelectableMeters,
-} from '#/api/biz/delegate';
+import { createDelegate, getDeptsByOrg, getSelectableMeters } from '#/api/biz/delegate';
 import { getInstitutions } from '#/api/biz/org';
 
 import {
@@ -133,12 +129,13 @@ function onTableChange(pag: any) {
   pageState.value.pageSize = pag.pageSize;
   loadMeters();
 }
-function onSelectChange(keys: string[]) {
-  selectedKeys.value = keys;
+function onSelectChange(keys: Array<number | string>) {
+  selectedKeys.value = keys.map(String);
 }
 
 async function onSubmit() {
-  if (!form.veriOrgId) {
+  const veriOrgId = form.veriOrgId;
+  if (!veriOrgId) {
     message.warning('请选择检定机构');
     return;
   }
@@ -156,7 +153,7 @@ async function onSubmit() {
     }
   }
   // 格式校验
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail)) {
+  if (!/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(form.contactEmail)) {
     message.warning('邮箱格式不正确');
     return;
   }
@@ -172,17 +169,13 @@ async function onSubmit() {
     message.warning('请至少勾选一台委托器具');
     return;
   }
-  if (
-    form.planSendTime &&
-    form.reqCpltTime &&
-    form.planSendTime > form.reqCpltTime
-  ) {
+  if (form.planSendTime && form.reqCpltTime && form.planSendTime > form.reqCpltTime) {
     message.warning('预计送出时间不能比要求检出时间晚');
     return;
   }
   submitting.value = true;
   try {
-    await createDelegate({ ...form, meterIds: selectedKeys.value });
+    await createDelegate({ ...form, veriOrgId, meterIds: selectedKeys.value });
     message.success(`新建委托单成功(${selectedKeys.value.length} 台)`);
     onRefresh?.();
     drawerApi.close();
@@ -287,19 +280,11 @@ const [Drawer, drawerApi] = useVbenDrawer({
       <div class="grid grid-cols-3 gap-x-4 gap-y-3">
         <label class="flex items-center gap-2">
           <span class="w-24 text-right">预计送出时间</span>
-          <DatePicker
-            v-model:value="form.planSendTime"
-            value-format="YYYY-MM-DD"
-            class="flex-1"
-          />
+          <DatePicker v-model:value="form.planSendTime" value-format="YYYY-MM-DD" class="flex-1" />
         </label>
         <label class="flex items-center gap-2">
           <span class="w-24 text-right">要求检出时间</span>
-          <DatePicker
-            v-model:value="form.reqCpltTime"
-            value-format="YYYY-MM-DD"
-            class="flex-1"
-          />
+          <DatePicker v-model:value="form.reqCpltTime" value-format="YYYY-MM-DD" class="flex-1" />
         </label>
         <label class="flex items-center gap-2">
           <span class="w-24 text-right">是否需要合同</span>

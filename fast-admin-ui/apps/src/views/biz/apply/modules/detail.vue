@@ -16,11 +16,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import {
-  auditApply,
-  confirmStrg,
-  getApplyItems,
-} from '#/api/biz/apply';
+import { auditApply, confirmStrg, getApplyItems } from '#/api/biz/apply';
 
 import { APPLY_AUDIT_OPTIONS, STRG_RESULT_OPTIONS } from '../data';
 
@@ -41,9 +37,7 @@ const statusTag = computed(() =>
 );
 // 未审核态(可审核):pending/auditing/null
 const canAudit = computed(() =>
-  ['pending', 'auditing', '', undefined, null].includes(
-    data.value?.auditStatus as any,
-  ),
+  ['', 'auditing', null, 'pending', undefined].includes(data.value?.auditStatus as any),
 );
 
 function tagOf(opts: any[], v?: string) {
@@ -91,7 +85,8 @@ async function onAudit(result: 'passed' | 'rejected_or_cancelled') {
   }
 }
 
-async function onConfirmStrg(item: BizApplyApi.BizApplyItem, strg: string) {
+async function onConfirmStrg(item: Record<string, any>, strg: string) {
+  if (!item.id) return;
   acting.value = true;
   try {
     await confirmStrg({ itemId: item.id, strgResult: strg });
@@ -102,6 +97,20 @@ async function onConfirmStrg(item: BizApplyApi.BizApplyItem, strg: string) {
   } finally {
     acting.value = false;
   }
+}
+
+function cellValue(
+  record: Record<string, any>,
+  dataIndex?: number | readonly (number | string)[] | string,
+) {
+  if (dataIndex === undefined) return '-';
+  let value: any = record;
+  if (Array.isArray(dataIndex)) {
+    for (const key of dataIndex) value = value?.[key];
+  } else {
+    value = record[dataIndex as number | string];
+  }
+  return value ?? '-';
 }
 
 const [Drawer, drawerApi] = useVbenDrawer({
@@ -120,13 +129,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
 <template>
   <Drawer title="强检申请详情" class="w-[900px]">
-    <Descriptions
-      v-if="data"
-      :column="2"
-      bordered
-      size="small"
-      :label-style="{ width: '110px' }"
-    >
+    <Descriptions v-if="data" :column="2" bordered size="small" :label-style="{ width: '110px' }">
       <DescriptionsItem label="申请单号">{{ show(data.applyNo) }}</DescriptionsItem>
       <DescriptionsItem label="审核状态">
         <Tag v-if="statusTag" :color="statusTag.color">{{ statusTag.label }}</Tag>
@@ -145,20 +148,12 @@ const [Drawer, drawerApi] = useVbenDrawer({
     <!-- 审核动作 -->
     <div v-if="canAudit" class="my-3 rounded border border-dashed p-3">
       <div class="mb-2 text-sm font-medium">单步审核</div>
-      <Input
-        v-model:value="opinion"
-        placeholder="审核意见(可选)"
-        class="mb-2"
-        allow-clear
-      />
+      <Input v-model:value="opinion" placeholder="审核意见(可选)" class="mb-2" allow-clear />
       <div class="flex gap-2">
         <Popconfirm title="确认通过该申请?" @confirm="onAudit('passed')">
           <Button type="primary" :loading="acting">通过</Button>
         </Popconfirm>
-        <Popconfirm
-          title="确认驳回该申请?"
-          @confirm="onAudit('rejected_or_cancelled')"
-        >
+        <Popconfirm title="确认驳回该申请?" @confirm="onAudit('rejected_or_cancelled')">
           <Button danger :loading="acting">驳回</Button>
         </Popconfirm>
       </div>
@@ -214,7 +209,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           </div>
         </template>
         <template v-else>
-          {{ record[column.dataIndex] ?? '-' }}
+          {{ cellValue(record, column.dataIndex) }}
         </template>
       </template>
     </Table>

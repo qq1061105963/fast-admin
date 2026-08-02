@@ -5,11 +5,7 @@ import { useVbenDrawer } from '@vben/common-ui';
 
 import { Alert, message, Select } from 'ant-design-vue';
 
-import {
-  batchUpdateMeters,
-  getMeterCategories,
-  getMeterClasses,
-} from '#/api/biz/meter';
+import { batchUpdateMeters, getMeterCategories, getMeterClasses } from '#/api/biz/meter';
 import { listDictDataByType } from '#/api/system/dict';
 
 import { ABC_OPTIONS, STRG_FLAG_OPTIONS } from '../data';
@@ -31,14 +27,12 @@ const classes = ref<Array<{ code: string; name: string }>>([]);
 const usages = ref<Array<{ label: string; value: string }>>([]);
 
 async function loadClasses(categoryCode?: string) {
-  classes.value = categoryCode
-    ? (await getMeterClasses(categoryCode).catch(() => [])) || []
-    : [];
+  classes.value = categoryCode ? (await getMeterClasses(categoryCode).catch(() => [])) || [] : [];
 }
 
-function onCategoryChange(v: string) {
+function onCategoryChange(value: unknown) {
   form.classCode = undefined;
-  loadClasses(v);
+  loadClasses(typeof value === 'string' ? value : undefined);
 }
 
 async function onSubmit() {

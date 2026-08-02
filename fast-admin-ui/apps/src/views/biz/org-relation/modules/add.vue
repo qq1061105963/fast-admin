@@ -38,8 +38,8 @@ async function loadSelectable() {
   }
 }
 
-function onSelectChange(keys: string[]) {
-  selectedKeys.value = keys;
+function onSelectChange(keys: Array<number | string>) {
+  selectedKeys.value = keys.map(String);
 }
 
 async function onSubmit() {
@@ -76,11 +76,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
         <span class="w-20 text-right">关系类型</span>
-        <Select
-          v-model:value="relType"
-          :options="REL_TYPE_OPTIONS"
-          class="w-48"
-        />
+        <Select v-model:value="relType" :options="REL_TYPE_OPTIONS" class="w-48" />
         <Input.Search
           v-model:value="searchName"
           allow-clear

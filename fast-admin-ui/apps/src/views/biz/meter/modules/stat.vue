@@ -18,7 +18,7 @@ const cols = [
   { title: '数量', dataIndex: 'count', key: 'count', width: 120 },
 ];
 
-const [Drawer, drawerApi] = useVbenDrawer({
+const [Drawer] = useVbenDrawer({
   footer: false,
   class: 'w-[640px]',
   async onOpenChange(isOpen) {
