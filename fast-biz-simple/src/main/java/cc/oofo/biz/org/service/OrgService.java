@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -21,6 +22,10 @@ import cc.oofo.biz.org.entity.query.OrgQuery;
 import cc.oofo.biz.org.mapper.OrgMapper;
 import cc.oofo.framework.core.service.BaseService;
 import cc.oofo.framework.exception.BizException;
+import cc.oofo.utils.context.AuditContextHolder;
+import cc.oofo.utils.context.DataScopeContext;
+import cc.oofo.utils.context.DataScopeContextHolder;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 机构 Service
@@ -29,11 +34,15 @@ import cc.oofo.framework.exception.BizException;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class OrgService extends BaseService<Org> {
+
+    private final JdbcTemplate jdbc;
 
     public Page<Org> page(OrgQuery query) {
         Page<Org> p = page(query.getMPPage(), query.getQueryWrapper());
         enrichPidName(p.getRecords());
+        enrichManageability(p.getRecords());
         return p;
     }
 
@@ -53,7 +62,9 @@ public class OrgService extends BaseService<Org> {
     }
 
     public List<Org> list(OrgQuery query) {
-        return list(query.getQueryWrapper());
+        List<Org> records = list(query.getQueryWrapper());
+        enrichManageability(records);
+        return records;
     }
 
     /** 已审核通过的检定机构列表(不受数据权限限制) */
@@ -62,6 +73,9 @@ public class OrgService extends BaseService<Org> {
     }
 
     public void add(OrgSaveDto dto) {
+        if (isRestricted()) {
+            throw new BizException("单位管理员不能新增机构");
+        }
         ensureUnique("org_code", dto.getOrgCode(), null);
         ensureUnique("name", dto.getName(), null);
         Org entity = new Org();
@@ -73,9 +87,11 @@ public class OrgService extends BaseService<Org> {
     }
 
     public void update(OrgSaveDto dto) {
-        if (getById(dto.getId()) == null) {
+        Org existing = getById(dto.getId());
+        if (existing == null) {
             throw new BizException("机构不存在");
         }
+        ensureManageable(existing.getId());
         ensureUnique("org_code", dto.getOrgCode(), dto.getId());
         ensureUnique("name", dto.getName(), dto.getId());
         Org entity = new Org();
@@ -107,6 +123,9 @@ public class OrgService extends BaseService<Org> {
     }
 
     public void del(String id) {
+        if (isRestricted()) {
+            throw new BizException("单位管理员不能删除机构");
+        }
         if (getById(id) == null) {
             throw new BizException("机构不存在");
         }
@@ -130,6 +149,43 @@ public class OrgService extends BaseService<Org> {
         org.setAuditDate(new Date());
         org.setAuditPerson(dto.getAuditPerson());
         updateById(org);
+    }
+
+    private void enrichManageability(List<Org> records) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        if (!isRestricted()) {
+            records.forEach(org -> org.setManageable(true));
+            return;
+        }
+        String ownOrgId = currentOrgId();
+        records.forEach(org -> org.setManageable(ownOrgId.equals(org.getId())));
+    }
+
+    private void ensureManageable(String orgId) {
+        if (isRestricted() && !currentOrgId().equals(orgId)) {
+            throw new BizException("只能维护本单位信息");
+        }
+    }
+
+    private boolean isRestricted() {
+        DataScopeContext scope = DataScopeContextHolder.get();
+        return scope == null || scope.isRestricted();
+    }
+
+    private String currentOrgId() {
+        String userId = AuditContextHolder.getUserIdOrDefault(null);
+        if (!StringUtils.hasText(userId) || "NOT_LOGIN".equals(userId)) {
+            throw new BizException("当前登录状态无效");
+        }
+        List<String> orgIds = jdbc.queryForList(
+                "SELECT org_id FROM sys_user WHERE id=? AND is_deleted=0", String.class, userId);
+        String orgId = orgIds.isEmpty() ? null : orgIds.get(0);
+        if (!StringUtils.hasText(orgId)) {
+            throw new BizException("当前账号未关联单位");
+        }
+        return orgId;
     }
 
 }

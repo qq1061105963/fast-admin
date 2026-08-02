@@ -25,14 +25,13 @@ export const BOOL_OPTIONS = [
 ];
 
 /** 单位性质标志位字段(老 t_org IsInstit/IsGovern/... 业务核心) */
-export const NATURE_FIELDS: Array<{ field: keyof BizOrgApi.BizOrg; label: string }> =
-  [
-    { field: 'isInstit', label: '检定校准机构' },
-    { field: 'isEnterp', label: '制造/销售企业' },
-    { field: 'isGovern', label: '政府管理单位' },
-    { field: 'isPeoplive', label: '民生计量' },
-    { field: 'isGeneral', label: '一般使用单位' },
-  ];
+export const NATURE_FIELDS: Array<{ field: keyof BizOrgApi.BizOrg; label: string }> = [
+  { field: 'isInstit', label: '检定校准机构' },
+  { field: 'isEnterp', label: '制造/销售企业' },
+  { field: 'isGovern', label: '政府管理单位' },
+  { field: 'isPeoplive', label: '民生计量' },
+  { field: 'isGeneral', label: '一般使用单位' },
+];
 
 /**
  * 搜索区表单 schema(对应 OrgQuery 的查询字段)
@@ -119,8 +118,16 @@ export function useColumns(
         name: 'CellOperation',
         options: [
           { code: 'detail', text: '详情' },
-          { code: 'edit', authCode: 'biz:org:edit' },
-          { code: 'delete', authCode: 'biz:org:delete' },
+          {
+            code: 'edit',
+            authCode: 'biz:org:edit',
+            show: (row: BizOrgApi.BizOrg) => row.manageable !== false,
+          },
+          {
+            code: 'delete',
+            authCode: 'biz:org:delete',
+            show: (row: BizOrgApi.BizOrg) => row.manageable !== false,
+          },
         ],
       },
       field: 'operation',
@@ -159,10 +166,10 @@ export function useSchema(getExcludeId?: () => string | undefined): VbenFormSche
       rules: z
         .string()
         .min(2, '单位名称不能少于2个字符')
-        .refine(
-          async (v) => (await checkOrgUnique('name', v, getExcludeId?.())).unique,
-          '单位名称已存在',
-        ),
+        .refine(async (v) => {
+          const result = await checkOrgUnique('name', v, getExcludeId?.());
+          return result.unique;
+        }, '单位名称已存在'),
     },
     {
       component: 'Input',
@@ -172,11 +179,11 @@ export function useSchema(getExcludeId?: () => string | undefined): VbenFormSche
       rules: z
         .string()
         .optional()
-        .refine(
-          async (v) =>
-            !v || (await checkOrgUnique('orgCode', v, getExcludeId?.())).unique,
-          '统一社会信用代码已存在',
-        ),
+        .refine(async (v) => {
+          if (!v) return true;
+          const result = await checkOrgUnique('orgCode', v, getExcludeId?.());
+          return result.unique;
+        }, '统一社会信用代码已存在'),
     },
     {
       component: 'Input',

@@ -12,6 +12,8 @@ export namespace BizOrgApi {
     pid?: string;
     /** 上级机构名称(列表展示,后端 enrich) */
     pidName?: string;
+    /** 当前登录人是否可维护该机构 */
+    manageable?: boolean;
     /** 祖级路径(id 逗号链) */
     ancestors?: string;
     /** 统一社会信用代码/单位代码 */
@@ -126,22 +128,14 @@ async function getInstitutions() {
 /**
  * 注册审核(单步:approved 通过 / rejected 驳回)。待审列表用 getOrgPage({auditStatus:'pending'})。
  */
-async function auditOrg(data: {
-  auditPerson?: string;
-  auditStatus: string;
-  id: string;
-}) {
+async function auditOrg(data: { auditPerson?: string; auditStatus: string; id: string }) {
   return requestClient.post(`${BaseUrl}/audit`, data);
 }
 
 /**
  * 唯一性校验(注册/编辑企业实时查重)。field=orgCode(信用代码)/name(单位名);返回 {unique}。
  */
-async function checkOrgUnique(
-  field: 'name' | 'orgCode',
-  value: string,
-  excludeId?: string,
-) {
+async function checkOrgUnique(field: 'name' | 'orgCode', value: string, excludeId?: string) {
   return requestClient.get<{ unique: boolean }>(`${BaseUrl}/check-unique`, {
     params: { field, value, excludeId },
   });

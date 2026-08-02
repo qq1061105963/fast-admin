@@ -3,6 +3,7 @@ import type { OnActionClickFn, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { BizDeptApi } from '#/api/biz/dept';
 
 import { z } from '#/adapter/form';
+import { getDeptList } from '#/api/biz/dept';
 
 export const BOOL_OPTIONS = [
   { label: '是', value: true },
@@ -22,12 +23,18 @@ export const RESPON_OPTIONS = [
 /** 搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
-    { component: 'Input', fieldName: 'name', label: '部门名称',
-      componentProps: { allowClear: true, placeholder: '支持模糊查询' } },
-    { component: 'Input', fieldName: 'orgId', label: '所属机构ID',
-      componentProps: { allowClear: true, placeholder: '精确(机构KSUID)' } },
-    { component: 'Select', fieldName: 'isResponDept', label: '计量主管',
-      componentProps: { allowClear: true, options: BOOL_OPTIONS } },
+    {
+      component: 'Input',
+      fieldName: 'name',
+      label: '部门名称',
+      componentProps: { allowClear: true, placeholder: '支持模糊查询' },
+    },
+    {
+      component: 'Select',
+      fieldName: 'isResponDept',
+      label: '计量主管',
+      componentProps: { allowClear: true, options: BOOL_OPTIONS },
+    },
   ];
 }
 
@@ -42,13 +49,16 @@ export function useColumns(
     { field: 'areaCode', title: '行政区域', width: 110 },
     {
       cellRender: { name: 'CellTag', options: RESPON_OPTIONS },
-      field: 'isResponDept', title: '计量主管', width: 100,
+      field: 'isResponDept',
+      title: '计量主管',
+      width: 100,
     },
     {
       cellRender: { name: 'CellTag', options: STATUS_OPTIONS },
-      field: 'status', title: '状态', width: 90,
+      field: 'status',
+      title: '状态',
+      width: 90,
     },
-    { field: 'orgId', title: '所属机构ID', width: 230, showOverflow: 'tooltip' },
     {
       align: 'right',
       cellRender: {
@@ -59,8 +69,12 @@ export function useColumns(
           { code: 'delete', authCode: 'biz:dept:delete' },
         ],
       },
-      field: 'operation', fixed: 'right', headerAlign: 'center',
-      showOverflow: false, title: '操作', width: 130,
+      field: 'operation',
+      fixed: 'right',
+      headerAlign: 'center',
+      showOverflow: false,
+      title: '操作',
+      width: 130,
     },
   ];
 }
@@ -68,20 +82,42 @@ export function useColumns(
 /** 新增/编辑表单 */
 export function useSchema(): VbenFormSchema[] {
   return [
-    { component: 'Input', fieldName: 'name', label: '部门名称',
-      formItemClass: 'col-span-2', rules: z.string().min(1, '部门名称必填') },
-    { component: 'Input', fieldName: 'orgId', label: '所属机构ID',
-      help: '机构 KSUID(biz_org.id)' },
-    { component: 'Input', fieldName: 'pid', label: '上级部门ID',
-      help: '留空为顶级部门' },
+    {
+      component: 'Input',
+      fieldName: 'name',
+      label: '部门名称',
+      formItemClass: 'col-span-2',
+      rules: z.string().min(1, '部门名称必填'),
+    },
+    {
+      component: 'ApiSelect',
+      fieldName: 'pid',
+      label: '上级部门',
+      help: '留空为顶级部门',
+      componentProps: {
+        allowClear: true,
+        api: () => getDeptList(),
+        class: 'w-full',
+        labelField: 'name',
+        valueField: 'id',
+      },
+    },
     { component: 'Input', fieldName: 'contact', label: '联系人' },
     { component: 'Input', fieldName: 'phone', label: '联系电话' },
     { component: 'Input', fieldName: 'areaCode', label: '行政区域' },
-    { component: 'RadioGroup', fieldName: 'isResponDept', label: '计量主管部门',
+    {
+      component: 'RadioGroup',
+      fieldName: 'isResponDept',
+      label: '计量主管部门',
       componentProps: { buttonStyle: 'solid', optionType: 'button', options: BOOL_OPTIONS },
-      defaultValue: false },
-    { component: 'RadioGroup', fieldName: 'status', label: '状态',
+      defaultValue: false,
+    },
+    {
+      component: 'RadioGroup',
+      fieldName: 'status',
+      label: '状态',
       componentProps: { buttonStyle: 'solid', optionType: 'button', options: STATUS_OPTIONS },
-      defaultValue: true },
+      defaultValue: true,
+    },
   ];
 }

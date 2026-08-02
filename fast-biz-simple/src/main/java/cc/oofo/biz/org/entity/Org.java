@@ -115,4 +115,8 @@ public class Org extends BaseEntity<Org> {
     @TableField(exist = false)
     private String pidName;
 
+    /** 当前登录人是否可维护该机构(用于辖区列表按行隐藏编辑操作) */
+    @TableField(exist = false)
+    private Boolean manageable;
+
 }
