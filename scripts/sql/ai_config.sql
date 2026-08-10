@@ -1,5 +1,6 @@
 SET NAMES utf8mb4;
-USE `fast_admin`;
+
+-- Target database must be selected by the caller.
 
 INSERT IGNORE INTO `sys_config`
 (`id`, `config_name`, `config_key`, `config_value`, `config_type`, `remark`, `created_by`, `created_at`, `updated_by`, `updated_at`, `is_deleted`)

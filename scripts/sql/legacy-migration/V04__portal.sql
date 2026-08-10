@@ -1,0 +1,116 @@
+-- Flyway V04: 门户内容、轮播与政策
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `biz_cms_column` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `parent_id` varchar(32) DEFAULT NULL COMMENT '父栏目ID',
+  `name` varchar(64) NOT NULL COMMENT '栏目名称',
+  `code` varchar(64) NOT NULL COMMENT '栏目编码',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
+  `is_visible` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否显示',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cms_column_code` (`code`, `is_deleted`),
+  KEY `idx_cms_column_parent` (`parent_id`, `sort`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='门户内容栏目';
+
+CREATE TABLE IF NOT EXISTS `biz_cms_article` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `column_id` varchar(32) NOT NULL COMMENT '栏目ID',
+  `title` varchar(200) NOT NULL COMMENT '标题',
+  `summary` varchar(500) DEFAULT NULL COMMENT '摘要',
+  `cover_file_id` varchar(32) DEFAULT NULL COMMENT '封面文件ID',
+  `content` longtext COMMENT '富文本正文',
+  `content_type` tinyint NOT NULL DEFAULT 1 COMMENT '类型：1图文 2视频 3海报',
+  `media_file_id` varchar(32) DEFAULT NULL COMMENT '视频或海报文件ID',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态：0草稿 1已发布 2下线',
+  `is_carousel` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否首页轮播',
+  `is_pinned` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否置顶',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
+  `view_count` bigint NOT NULL DEFAULT 0 COMMENT '浏览量',
+  `published_at` datetime DEFAULT NULL COMMENT '发布时间',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_cms_article_column` (`column_id`, `status`, `is_pinned`, `sort`, `is_deleted`),
+  KEY `idx_cms_article_publish` (`status`, `published_at`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='门户内容';
+
+CREATE TABLE IF NOT EXISTS `biz_cms_banner` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `title` varchar(128) NOT NULL COMMENT '标题',
+  `image_file_id` varchar(32) NOT NULL COMMENT '图片文件ID',
+  `jump_url` varchar(500) DEFAULT NULL COMMENT '跳转地址',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
+  `start_time` datetime DEFAULT NULL COMMENT '生效时间',
+  `end_time` datetime DEFAULT NULL COMMENT '失效时间',
+  `status` tinyint NOT NULL DEFAULT 1 COMMENT '状态：0停用 1启用',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_cms_banner_effective` (`status`, `start_time`, `end_time`, `sort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='门户轮播图';
+
+CREATE TABLE IF NOT EXISTS `biz_policy_category` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `parent_id` varchar(32) DEFAULT NULL COMMENT '父分类ID',
+  `name` varchar(64) NOT NULL COMMENT '分类名称',
+  `code` varchar(64) NOT NULL COMMENT '分类编码',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
+  `status` tinyint NOT NULL DEFAULT 1 COMMENT '状态：0停用 1启用',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_policy_category_code` (`code`, `is_deleted`),
+  KEY `idx_policy_category_parent` (`parent_id`, `sort`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='政策分类';
+
+CREATE TABLE IF NOT EXISTS `biz_policy` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `title` varchar(250) NOT NULL COMMENT '政策标题',
+  `policy_level` tinyint NOT NULL COMMENT '政策级别：1国家 2省 3市 4县',
+  `category_id` varchar(32) NOT NULL COMMENT '政策分类ID',
+  `issuing_authority` varchar(128) DEFAULT NULL COMMENT '发文机关',
+  `document_no` varchar(128) DEFAULT NULL COMMENT '文号',
+  `publish_date` date DEFAULT NULL COMMENT '发布日期',
+  `content` longtext NOT NULL COMMENT '政策正文',
+  `pdf_file_id` varchar(32) DEFAULT NULL COMMENT 'PDF附件文件ID',
+  `keywords` varchar(500) DEFAULT NULL COMMENT '关键词',
+  `is_hot` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否热门',
+  `is_pinned` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否置顶',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
+  `view_count` bigint NOT NULL DEFAULT 0 COMMENT '浏览量',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态：0草稿 1已发布 2下线',
+  `published_at` datetime DEFAULT NULL COMMENT '发布时间',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_policy_filter` (`status`, `policy_level`, `category_id`, `is_pinned`, `sort`),
+  KEY `idx_policy_publish` (`status`, `publish_date`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='创业就业扶持政策';

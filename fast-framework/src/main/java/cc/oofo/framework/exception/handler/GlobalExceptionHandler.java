@@ -11,6 +11,7 @@ import cc.oofo.framework.exception.BizException;
 import cc.oofo.framework.web.response.HttpCode;
 import cc.oofo.framework.web.response.Rs;
 import cn.dev33.satoken.exception.NotLoginException;
+import cn.dev33.satoken.exception.NotPermissionException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -59,6 +60,19 @@ public class GlobalExceptionHandler {
         Rs<String> error = Rs.error("您还没有登录,请先登录系统");
         error.setCode(HttpCode.UNAUTHORIZED);
         return buildResponseEntity(HttpStatus.UNAUTHORIZED, error);
+    }
+
+    /**
+     * 没有接口权限
+     *
+     * @param e 错误信息
+     * @return 禁止访问
+     */
+    @ExceptionHandler(NotPermissionException.class)
+    public ResponseEntity<Rs<String>> notPermissionException(NotPermissionException e) {
+        Rs<String> error = Rs.error("您没有访问该资源的权限");
+        error.setCode(HttpCode.FORBIDDEN);
+        return buildResponseEntity(HttpStatus.FORBIDDEN, error);
     }
 
     /**

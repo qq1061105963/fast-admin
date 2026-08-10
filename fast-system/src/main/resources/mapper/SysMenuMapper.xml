@@ -38,7 +38,8 @@
     <!-- 根据用户ID查询所有有权限的菜单 -->
     <select id="selectAllByUserId" resultMap="SysMenuResultMap"> SELECT DISTINCT m.* FROM sys_menu m
         INNER JOIN sys_roles_menus rm ON m.id = rm.menu_id INNER JOIN sys_users_roles ur ON
-        rm.role_id = ur.role_id WHERE ur.user_id = #{userId} AND m.status = 1 AND m.is_deleted =
+        rm.role_id = ur.role_id INNER JOIN sys_role r ON r.id = ur.role_id WHERE ur.user_id =
+        #{userId} AND r.is_enabled = 1 AND r.is_deleted = false AND m.status = 1 AND m.is_deleted =
         false ORDER BY m.meta_order ASC, m.id ASC </select>
 
 </mapper>

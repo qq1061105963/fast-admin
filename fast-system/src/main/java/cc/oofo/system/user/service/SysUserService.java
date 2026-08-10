@@ -354,4 +354,9 @@ public class SysUserService extends BaseService<SysUser> implements SysUserApi {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public List<String> getUserRoleCodes(String userId) {
+        return sysUsersRolesMapper.selectRoleCodesByUserId(userId);
+    }
+
 }

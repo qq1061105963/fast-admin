@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: fast-admin-deploy
-  cancel-in-progress: true
+  group: machining-time-estimation-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -25,20 +25,40 @@ jobs:
           echo "/usr/local/bin" >> "$GITHUB_PATH"
           echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
           echo "/Applications/Docker.app/Contents/Resources/bin" >> "$GITHUB_PATH"
-          ENV_FILE="${FAST_ADMIN_ENV_FILE:-$HOME/fast-admin/.env}"
+          ENV_FILE="${MACHINING_TIME_ESTIMATION_ENV_FILE:-$HOME/machining-time-estimation/.env}"
           test -f "$ENV_FILE"
-          echo "FAST_ADMIN_ENV_FILE=$ENV_FILE" >> "$GITHUB_ENV"
+          echo "MACHINING_TIME_ESTIMATION_ENV_FILE=$ENV_FILE" >> "$GITHUB_ENV"
+          echo "DEPLOY_IMAGE_TAG=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "DEPLOY_EXPECTED_FLYWAY_VERSION=119" >> "$GITHUB_ENV"
+          BACKUP_DIR="${MACHINING_TIME_ESTIMATION_BACKUP_DIR:-$HOME/machining-time-estimation/backups}"
+          test "$BACKUP_DIR" != "/"
+          echo "DEPLOY_BACKUP_DIR=$BACKUP_DIR" >> "$GITHUB_ENV"
 
-      - name: Build and restart containers
+      - name: Verify deployment scripts
+        run: sh deploy/test-deploy-scripts.sh
+
+      - name: Test and package backend
+        run: mvn -B clean verify
+
+      - name: Test and build admin UI
+        working-directory: fast-admin-ui
         run: |
-          docker-compose \
-            --env-file "$FAST_ADMIN_ENV_FILE" \
-            -p fast-admin \
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run --dom apps/src/views/estimation apps/src/api/estimation
+          pnpm exec eslint apps/src/api/estimation apps/src/views/estimation
+          pnpm exec prettier --check 'apps/src/api/estimation/**/*.{ts,vue}' \
+            'apps/src/views/estimation/**/*.{ts,vue}'
+          pnpm exec stylelint 'apps/src/views/estimation/**/*.vue'
+          pnpm -F fast-admin run build
+
+      - name: Validate compose configuration
+        run: |
+          docker compose \
+            --env-file "$MACHINING_TIME_ESTIMATION_ENV_FILE" \
+            -p machining-time-estimation \
             -f deploy/docker-compose.yml \
-            up -d --build
+            config --quiet
 
-      - name: Verify public endpoint
-        run: curl -fsSIL --retry 5 --retry-delay 3 https://fa-admin.oofo.cc
-
-      - name: Prune old Docker images
-        run: docker image prune -f
+      - name: Back up, migrate API, verify Flyway, then start Web
+        run: sh deploy/release.sh

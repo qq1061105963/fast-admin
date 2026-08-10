@@ -22,7 +22,7 @@
 - Maven 3.9+ 更合适；当前机器用 Maven 3.6.3 也能打包运行
 - Node.js 22
 - pnpm 10+
-- MySQL 8+/9+
+- MySQL 5.7.44
 - Redis 6+
 - Qdrant（AI 知识库 / RAG 向量库，当前使用 `http://100.115.97.59:6333`）
 
@@ -45,7 +45,7 @@ mise exec -- node -v
 默认数据库连接是：
 
 ```text
-jdbc:mysql://localhost:3306/fast_admin
+jdbc:mysql://localhost:3306/machining_time_estimation
 username=root
 password=root
 ```
@@ -86,8 +86,8 @@ curl http://localhost:8080/ai/rag/vector-store/collections
 RAG 知识库表和菜单迁移脚本：
 
 ```bash
-mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot < scripts/sql/ai_rag.sql
-mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot fast_admin < scripts/sql/ai_config.sql
+mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot machining_time_estimation < scripts/sql/ai_rag.sql
+mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot machining_time_estimation < scripts/sql/ai_config.sql
 ```
 
 当前 MVP 支持上传并解析 `txt/md/csv/json/xml/html/yml/yaml/log/doc/docx/ppt/pptx/xls/xlsx` 等文件；Office 文档由后端基于 Apache POI 本地提取文本后写入向量库。知识库支持配置切片长度、切片重叠和切片分隔符（默认 `\n\n`，保存值为 `\\n\\n`）。
@@ -100,8 +100,8 @@ AI 运维里的 `AI 配置` 页面会把助手、MCP、Qdrant、Embedding 配置
 1. 建库并导入 SQL：
 
 ```bash
-mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS fast_admin DEFAULT CHARSET utf8mb4;"
-mysql -uroot -p fast_admin < scripts/sql/fast_admin_init.sql
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS machining_time_estimation DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -uroot -p machining_time_estimation < scripts/sql/fast_admin_init.sql
 ```
 
 2. 打包后端：
@@ -114,7 +114,7 @@ mise exec -- mvn -pl fast-application -am package -DskipTests
 
 ```bash
 SERVER_PORT=8080 \
-SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/fast_admin?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true' \
+SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/machining_time_estimation?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true' \
 SPRING_DATASOURCE_USERNAME=root \
 SPRING_DATASOURCE_PASSWORD=root \
 SPRING_DATA_REDIS_HOST=127.0.0.1 \
@@ -165,14 +165,14 @@ mysqld \
 2. 另开终端导入 SQL：
 
 ```bash
-mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot < scripts/sql/fast_admin_init.sql
+mysql --protocol=tcp -h127.0.0.1 -P3307 -uroot machining_time_estimation < scripts/sql/fast_admin_init.sql
 ```
 
 3. 后端启动时覆盖数据源：
 
 ```bash
 SERVER_PORT=8080 \
-SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3307/fast_admin?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true' \
+SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3307/machining_time_estimation?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true' \
 SPRING_DATASOURCE_USERNAME=root \
 SPRING_DATASOURCE_PASSWORD= \
 SPRING_DATA_REDIS_HOST=127.0.0.1 \

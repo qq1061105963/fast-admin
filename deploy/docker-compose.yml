@@ -1,39 +1,126 @@
+name: machining-time-estimation
+
 services:
-  api:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile.api
-    image: fast-admin-api:latest
-    restart: unless-stopped
-    env_file:
-      - ${FAST_ADMIN_ENV_FILE:-.env}
-    environment:
-      SERVER_PORT: 8080
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-fast-admin-redis}
-    depends_on:
-      - redis
-
-  web:
-    build:
-      context: ../fast-admin-ui
-      dockerfile: ../deploy/Dockerfile.web
-    image: fast-admin-web:latest
-    restart: unless-stopped
-    ports:
-      - "${WEB_HTTP_PORT:-80}:8080"
-    depends_on:
-      - api
-
   redis:
     image: redis:6-alpine
     restart: unless-stopped
     command: sh -c 'redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"'
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-fast-admin-redis}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     volumes:
       - redis-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli -a "$${REDIS_PASSWORD}" ping 2>/dev/null | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    image: machining-time-estimation-api:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG to the release Git SHA}
+    labels:
+      org.opencontainers.image.revision: ${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG to the release Git SHA}
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?set SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?set SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: ${SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE:-5}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:-50}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: ${SPRING_DATA_REDIS_DATABASE:-1}
+      FLYWAY_ENABLED: "true"
+      FLYWAY_BASELINE_ON_MIGRATE: ${FLYWAY_BASELINE_ON_MIGRATE:-false}
+      FLYWAY_BASELINE_VERSION: ${FLYWAY_BASELINE_VERSION:-99}
+      SPRING_FLYWAY_LOCATIONS: ${SPRING_FLYWAY_LOCATIONS:-classpath:db/migration,classpath:db/legacy-migration}
+      ESTIMATION_OCR_ENABLED: ${ESTIMATION_OCR_ENABLED:-false}
+      ESTIMATION_OCR_EXECUTABLE: ${ESTIMATION_OCR_EXECUTABLE:-tesseract}
+      ESTIMATION_OCR_LANGUAGES: ${ESTIMATION_OCR_LANGUAGES:-chi_sim,eng}
+      ESTIMATION_OCR_PSM: ${ESTIMATION_OCR_PSM:-11}
+      ESTIMATION_OCR_TIMEOUT: ${ESTIMATION_OCR_TIMEOUT:-30s}
+      AI_ASSISTANT_ENABLED: ${AI_ASSISTANT_ENABLED:-false}
+      AI_MCP_CLIENT_ENABLED: ${AI_MCP_CLIENT_ENABLED:-false}
+      FLOWABLE_DATABASE_SCHEMA_UPDATE: ${FLOWABLE_DATABASE_SCHEMA_UPDATE:-true}
+      MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState,db,redis,diskSpace
+      LOGGING_FILE_PATH: /app/logs
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/urandom}
+    volumes:
+      - api-data:/app/data
+      - api-logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../fast-admin-ui
+      dockerfile: ../deploy/Dockerfile.web
+    image: machining-time-estimation-web:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG to the release Git SHA}
+    labels:
+      org.opencontainers.image.revision: ${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG to the release Git SHA}
+    restart: unless-stopped
+    stop_grace_period: 15s
+    ports:
+      - "${WEB_HTTP_PORT:-80}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  application-data-tool:
+    profiles:
+      - tools
+    image: busybox:1.36.1
+    volumes:
+      - api-data:/app/data
+
+  mysql-backup:
+    profiles:
+      - backup
+    image: ${MYSQL_CLIENT_IMAGE:-mysql:5.7.44}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?set SPRING_DATASOURCE_URL}
+      MYSQL_HOST: ${MYSQL_BACKUP_HOST:-}
+      MYSQL_PORT: ${MYSQL_BACKUP_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_BACKUP_DATABASE:-machining_time_estimation}
+      MYSQL_USER: ${MYSQL_BACKUP_USER:-}
+      MYSQL_PWD: ${MYSQL_BACKUP_PASSWORD:-}
+      DB_BACKUP_INTERVAL_SECONDS: ${DB_BACKUP_INTERVAL_SECONDS:-86400}
+      DB_BACKUP_RETENTION_DAYS: ${DB_BACKUP_RETENTION_DAYS:-30}
+      DB_BACKUP_ONCE: ${DB_BACKUP_ONCE:-false}
+      TZ: Asia/Shanghai
+    entrypoint:
+      - /bin/sh
+      - /usr/local/bin/mysql-backup.sh
+    volumes:
+      - mysql-backups:/backups
+      - ./mysql-backup.sh:/usr/local/bin/mysql-backup.sh:ro
+      - ./verify-database-target.sh:/usr/local/bin/verify-database-target.sh:ro
+      - ./check-default-admin-password.sh:/usr/local/bin/check-default-admin-password.sh:ro
+      - ./check-v117-duplicates.sh:/usr/local/bin/check-v117-duplicates.sh:ro
+
+  mysql-client:
+    profiles:
+      - tools
+    image: ${MYSQL_CLIENT_IMAGE:-mysql:5.7.44}
+    environment:
+      MYSQL_HOST: ${MYSQL_RESTORE_HOST:-}
+      MYSQL_PORT: ${MYSQL_RESTORE_PORT:-3306}
+      MYSQL_USER: ${MYSQL_RESTORE_USER:-}
+      MYSQL_PWD: ${MYSQL_RESTORE_PASSWORD:-}
+      TZ: Asia/Shanghai
 
 volumes:
+  api-data:
+  api-logs:
+  mysql-backups:
   redis-data:

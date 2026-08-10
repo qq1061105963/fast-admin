@@ -14,20 +14,27 @@ export namespace SystemFileApi {
     remark?: string;
   }
 
-  export interface FileRecord {
-    [key: string]: any;
+  export interface FileListItem {
     id: string;
     originalName: string;
-    storageKey: string;
-    url: string;
     size: number;
     contentType?: string;
     ext?: string;
+    hash?: string;
     storageType: StorageType;
-    configId: string;
     bizType?: string;
-    bizId?: string;
+    createdBy?: string;
     createdAt: string;
+  }
+
+  export interface FilePageResult {
+    items: FileListItem[];
+    total: number;
+  }
+
+  export interface FileUploadResult {
+    id: string;
+    url?: string;
   }
 }
 
@@ -63,7 +70,7 @@ export async function deleteFileConfig(id: string) {
 // ---- 文件列表 ----
 
 export async function getFilePage(params: Record<string, any>) {
-  return requestClient.get(FileUrl, { params });
+  return requestClient.get<SystemFileApi.FilePageResult>(FileUrl, { params });
 }
 
 export async function deleteFile(id: string) {
@@ -79,12 +86,8 @@ export async function uploadFile(file: File, bizType?: string, bizId?: string) {
   form.append('file', file);
   if (bizType) form.append('bizType', bizType);
   if (bizId) form.append('bizId', bizId);
-  return requestClient.post<SystemFileApi.FileRecord>(
-    `${FileUrl}/upload`,
-    form,
-    {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 900000, // 15分钟超时，用于大文件上传
-    },
-  );
+  return requestClient.post<SystemFileApi.FileUploadResult>(`${FileUrl}/upload`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 900_000, // 15分钟超时，用于大文件上传
+  });
 }

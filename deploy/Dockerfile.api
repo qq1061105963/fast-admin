@@ -6,7 +6,9 @@ COPY pom.xml ./
 COPY fast-framework/pom.xml fast-framework/pom.xml
 COPY fast-system/pom.xml fast-system/pom.xml
 COPY fast-biz-simple/pom.xml fast-biz-simple/pom.xml
+COPY fast-biz-estimation/pom.xml fast-biz-estimation/pom.xml
 COPY fast-ai/pom.xml fast-ai/pom.xml
+COPY fast-flow/pom.xml fast-flow/pom.xml
 COPY fast-application/pom.xml fast-application/pom.xml
 COPY deploy/maven-settings.xml /tmp/maven-settings.xml
 
@@ -15,10 +17,14 @@ RUN --mount=type=cache,id=fast-admin-m2,target=/root/.m2 mvn -s /tmp/maven-setti
 COPY fast-framework fast-framework
 COPY fast-system fast-system
 COPY fast-biz-simple fast-biz-simple
+COPY fast-biz-estimation fast-biz-estimation
 COPY fast-ai fast-ai
+COPY fast-flow fast-flow
 COPY fast-application fast-application
+COPY scripts/sql/estimation scripts/sql/estimation
+COPY scripts/sql/legacy-migration scripts/sql/legacy-migration
 
-RUN --mount=type=cache,id=fast-admin-m2,target=/root/.m2 mvn -s /tmp/maven-settings.xml -U -B -pl fast-application -am package -DskipTests \
+RUN --mount=type=cache,id=fast-admin-m2,target=/root/.m2 mvn -s /tmp/maven-settings.xml -U -B -pl fast-application -am clean package -DskipTests \
     && cp fast-application/target/fast-application-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:25-jre
@@ -26,8 +32,25 @@ FROM eclipse-temurin:25-jre
 ENV TZ=Asia/Shanghai
 WORKDIR /app
 
-COPY --from=builder /workspace/app.jar /app/app.jar
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl fontconfig fonts-noto-cjk gzip tar \
+       tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
+    && tesseract --version \
+    && tesseract --list-langs | grep -qx chi_sim \
+    && tesseract --list-langs | grep -qx eng \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
+    && useradd --system --gid app --home-dir /app app \
+    && mkdir -p /app/data /app/logs \
+    && chown -R app:app /app
+
+COPY --from=builder --chown=app:app /workspace/app.jar /app/app.jar
+
+USER app
 
 EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
+  CMD curl -fsS http://localhost:8080/actuator/health/readiness || exit 1
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

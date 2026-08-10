@@ -166,6 +166,7 @@ hs_err_pid*.log
 
 # Application specific
 uploads/
+data/
 temp/
 cache/
 !fast-admin-ui/packages/@core/base/shared/src/cache/

@@ -1,10 +1,7 @@
 <script lang="ts" setup>
 import type { UploadProps } from 'ant-design-vue';
 
-import type {
-  OnActionClickParams,
-  VxeTableGridOptions,
-} from '#/adapter/vxe-table';
+import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemFileApi } from '#/api/system/file';
 
 import { ref } from 'vue';
@@ -13,20 +10,10 @@ import { AccessControl } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import {
-  Button,
-  Input,
-  message,
-  Modal as AModal,
-  Upload as AUpload,
-} from 'ant-design-vue';
+import { Modal as AModal, Upload as AUpload, Button, Input, message } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import {
-  deleteFile,
-  getFilePage,
-  uploadFile,
-} from '#/api/system/file';
+import { deleteFile, getFilePage, uploadFile } from '#/api/system/file';
 
 import { useColumns, useGridFormSchema } from './data';
 
@@ -34,10 +21,7 @@ const bizType = ref('');
 const bizId = ref('');
 const isUploading = ref(false);
 
-function onActionClick({
-  code,
-  row,
-}: OnActionClickParams<SystemFileApi.FileRecord>) {
+function onActionClick({ code, row }: OnActionClickParams<SystemFileApi.FileListItem>) {
   switch (code) {
     case 'delete': {
       onDelete(row);
@@ -47,18 +31,10 @@ function onActionClick({
       onDownload(row);
       break;
     }
-    case 'preview': {
-      onPreview(row);
-      break;
-    }
   }
 }
 
-function onPreview(row: SystemFileApi.FileRecord) {
-  window.open(row.url, '_blank');
-}
-
-function onDownload(row: SystemFileApi.FileRecord) {
+function onDownload(row: SystemFileApi.FileListItem) {
   // 直接打开后端下载流（带 Content-Disposition）
   const a = document.createElement('a');
   a.href = `/api/system/file/${row.id}/download`;
@@ -68,7 +44,7 @@ function onDownload(row: SystemFileApi.FileRecord) {
   a.remove();
 }
 
-function onDelete(row: SystemFileApi.FileRecord) {
+function onDelete(row: SystemFileApi.FileListItem) {
   AModal.confirm({
     content: `确认删除文件「${row.originalName}」？`,
     title: '删除确认',
@@ -130,7 +106,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
       search: true,
       zoom: true,
     },
-  } as VxeTableGridOptions<SystemFileApi.FileRecord>,
+  } as VxeTableGridOptions<SystemFileApi.FileListItem>,
 });
 
 function refreshGrid() {
@@ -143,20 +119,14 @@ function refreshGrid() {
     <Grid table-title="文件列表">
       <template #toolbar-tools>
         <div class="flex items-center gap-2">
-          <Input
-            v-model:value="bizType"
-            placeholder="业务类型（可选）"
-            allow-clear
-            class="w-40"
-          />
-          <Input
-            v-model:value="bizId"
-            placeholder="业务ID（可选）"
-            allow-clear
-            class="w-40"
-          />
+          <Input v-model:value="bizType" placeholder="业务类型（可选）" allow-clear class="w-40" />
+          <Input v-model:value="bizId" placeholder="业务ID（可选）" allow-clear class="w-40" />
           <AccessControl type="code" :codes="['system:file:upload']">
-            <AUpload :before-upload="beforeUpload" :show-upload-list="false" :disabled="isUploading">
+            <AUpload
+              :before-upload="beforeUpload"
+              :show-upload-list="false"
+              :disabled="isUploading"
+            >
               <Button type="primary" :disabled="isUploading">
                 <Plus class="size-5" />
                 上传

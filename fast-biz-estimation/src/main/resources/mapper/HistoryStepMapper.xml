@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cc.oofo.biz.estimation.mapper.HistoryStepMapper">
+
+    <delete id="deletePreviousVersionsByHistoryPartIds">
+        DELETE FROM biz_est_history_step
+        WHERE is_deleted = 1
+          AND history_part_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <update id="softDeleteActiveByHistoryPartIds">
+        UPDATE biz_est_history_step
+        SET is_deleted = 1,
+            updated_by = #{updatedBy},
+            updated_id = #{updatedId},
+            updated_at = #{updatedAt}
+        WHERE is_deleted = 0
+          AND history_part_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <insert id="batchInsert">
+        INSERT INTO biz_est_history_step (
+            id, history_part_id, seq_no, process_name, machine_class, equipment_code,
+            run_minutes, setup_minutes, historical_unit_price,
+            created_by, created_id, created_at, updated_by, updated_id, updated_at, is_deleted
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.id}, #{item.historyPartId}, #{item.seqNo}, #{item.processName},
+                #{item.machineClass}, #{item.equipmentCode}, #{item.runMinutes},
+                #{item.setupMinutes}, #{item.historicalUnitPrice}, #{item.createdBy},
+                #{item.createdId}, #{item.createdAt}, #{item.updatedBy}, #{item.updatedId},
+                #{item.updatedAt}, #{item.isDeleted}
+            )
+        </foreach>
+    </insert>
+
+</mapper>

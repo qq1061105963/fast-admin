@@ -13,13 +13,14 @@
       <artifactId>fast-application</artifactId>
 
       <dependencies>
-            <!-- Fast 系统模块（含鉴权） -->
             <dependency>
                   <groupId>cc.oofo</groupId>
                   <artifactId>fast-system</artifactId>
             </dependency>
-
-            <!-- Fast 业务模板 -->
+            <dependency>
+                  <groupId>cc.oofo</groupId>
+                  <artifactId>fast-biz-estimation</artifactId>
+            </dependency>
             <dependency>
                   <groupId>cc.oofo</groupId>
                   <artifactId>fast-biz-simple</artifactId>
@@ -28,22 +29,50 @@
                   <groupId>cc.oofo</groupId>
                   <artifactId>fast-ai</artifactId>
             </dependency>
-
-            <!-- Fast 工作流模块（Flowable BPMN） -->
             <dependency>
                   <groupId>cc.oofo</groupId>
                   <artifactId>fast-flow</artifactId>
             </dependency>
 
-
-            <!-- SpringBoot WEB -->
             <dependency>
                   <groupId>org.springframework.boot</groupId>
                   <artifactId>spring-boot-starter-webmvc</artifactId>
             </dependency>
+            <dependency>
+                  <groupId>org.springframework.boot</groupId>
+                  <artifactId>spring-boot-starter-actuator</artifactId>
+            </dependency>
+            <dependency>
+                  <groupId>org.springframework.boot</groupId>
+                  <artifactId>spring-boot-starter-flyway</artifactId>
+            </dependency>
+            <dependency>
+                  <groupId>org.flywaydb</groupId>
+                  <artifactId>flyway-mysql</artifactId>
+            </dependency>
+            <dependency>
+                  <groupId>org.springframework.boot</groupId>
+                  <artifactId>spring-boot-starter-test</artifactId>
+                  <scope>test</scope>
+            </dependency>
       </dependencies>
 
       <build>
+            <resources>
+                  <resource>
+                        <directory>src/main/resources</directory>
+                  </resource>
+                  <resource>
+                        <directory>../scripts/sql/estimation</directory>
+                        <targetPath>db/migration</targetPath>
+                        <filtering>false</filtering>
+                  </resource>
+                  <resource>
+                        <directory>../scripts/sql/legacy-migration</directory>
+                        <targetPath>db/legacy-migration</targetPath>
+                        <filtering>false</filtering>
+                  </resource>
+            </resources>
             <plugins>
                   <plugin>
                         <groupId>org.springframework.boot</groupId>

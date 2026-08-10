@@ -15,6 +15,7 @@ import cc.oofo.system.file.entity.dto.SysFileConfigDto;
 import cc.oofo.system.file.entity.dto.SysFileConfigSaveDto;
 import cc.oofo.system.file.entity.query.SysFileConfigQuery;
 import cc.oofo.system.file.service.SysFileConfigService;
+import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -31,34 +32,40 @@ public class SysFileConfigController {
 
     @GetMapping
     public Ps<SysFileConfigDto> page(SysFileConfigQuery query) {
+        StpUtil.checkPermission("system:file:config:list");
         return Ps.ok(service.page(query));
     }
 
     @GetMapping(path = "/{id}")
     public Rs<SysFileConfigDto> detail(@PathVariable String id) {
+        StpUtil.checkPermission("system:file:config:list");
         return Rs.ok(service.detail(id));
     }
 
     @PostMapping
     public Rs<Void> add(@RequestBody SysFileConfigSaveDto dto) {
+        StpUtil.checkPermission("system:file:config:add");
         service.add(dto);
         return Rs.ok();
     }
 
     @PutMapping
     public Rs<Void> update(@RequestBody SysFileConfigSaveDto dto) {
+        StpUtil.checkPermission("system:file:config:edit");
         service.update(dto);
         return Rs.ok();
     }
 
     @PostMapping(path = "/{id}/activate")
     public Rs<Void> activate(@PathVariable String id) {
+        StpUtil.checkPermission("system:file:config:activate");
         service.activate(id);
         return Rs.ok();
     }
 
     @DeleteMapping(path = "/{id}")
     public Rs<Void> del(@PathVariable String id) {
+        StpUtil.checkPermission("system:file:config:delete");
         service.del(id);
         return Rs.ok();
     }

@@ -1,0 +1,48 @@
+-- Flyway V06: 外部系统对接客户端与调用日志
+CREATE TABLE IF NOT EXISTS `biz_integration_client` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `client_name` varchar(128) NOT NULL COMMENT '对接系统名称',
+  `client_id` varchar(64) NOT NULL COMMENT '开放接口客户端ID',
+  `client_secret_encrypted` varchar(512) NOT NULL COMMENT '客户端密钥AES-GCM密文',
+  `scopes` varchar(500) NOT NULL COMMENT '授权范围，逗号分隔',
+  `allowed_ips` varchar(1000) DEFAULT NULL COMMENT 'IP白名单，逗号分隔，支持CIDR；空表示不限制',
+  `status` tinyint NOT NULL DEFAULT 1 COMMENT '状态：0停用 1启用',
+  `expires_at` datetime DEFAULT NULL COMMENT '客户端过期时间，空表示长期有效',
+  `last_used_at` datetime DEFAULT NULL COMMENT '最后成功调用时间',
+  `remark` varchar(1000) DEFAULT NULL COMMENT '备注',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_integration_client_id` (`client_id`),
+  KEY `idx_integration_client_status` (`status`, `expires_at`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='外部系统开放接口客户端';
+
+CREATE TABLE IF NOT EXISTS `biz_integration_call_log` (
+  `id` varchar(32) NOT NULL COMMENT '主键',
+  `client_id` varchar(64) DEFAULT NULL COMMENT '开放接口客户端ID',
+  `request_id` varchar(64) NOT NULL COMMENT '请求唯一标识',
+  `request_method` varchar(10) NOT NULL COMMENT 'HTTP方法',
+  `request_path` varchar(500) NOT NULL COMMENT '请求路径',
+  `request_ip` varchar(64) DEFAULT NULL COMMENT '来源IP',
+  `response_status` int NOT NULL COMMENT 'HTTP响应状态',
+  `is_success` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否调用成功',
+  `error_message` varchar(1000) DEFAULT NULL COMMENT '失败原因，不记录请求体或签名',
+  `duration_ms` bigint NOT NULL DEFAULT 0 COMMENT '处理耗时毫秒',
+  `requested_at` datetime(6) NOT NULL COMMENT '请求时间',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_id` varchar(32) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_id` varchar(32) DEFAULT NULL,
+  `updated_at` datetime(6) DEFAULT NULL,
+  `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_integration_request_id` (`request_id`),
+  KEY `idx_integration_log_client_time` (`client_id`, `requested_at`, `is_deleted`),
+  KEY `idx_integration_log_result_time` (`is_success`, `requested_at`, `is_deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='外部接口调用日志';

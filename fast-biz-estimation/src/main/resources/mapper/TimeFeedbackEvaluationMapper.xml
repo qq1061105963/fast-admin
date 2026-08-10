@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cc.oofo.biz.estimation.mapper.TimeFeedbackEvaluationMapper">
+    <sql id="evaluationWhere">
+        WHERE f.is_deleted = 0 AND t.is_deleted = 0
+        <if test="query.category != null and query.category != ''">
+            AND t.category LIKE CONCAT('%', #{query.category}, '%')
+        </if>
+        <if test="query.processName != null and query.processName != ''">
+            AND f.process_name LIKE CONCAT('%', #{query.processName}, '%')
+        </if>
+        <if test="query.occurredFrom != null">
+            AND f.occurred_at <![CDATA[ >= ]]> #{query.occurredFrom}
+        </if>
+        <if test="query.occurredTo != null">
+            AND f.occurred_at <![CDATA[ <= ]]> #{query.occurredTo}
+        </if>
+    </sql>
+
+    <select id="selectEvaluationPage"
+            resultType="cc.oofo.biz.estimation.dto.TimeFeedbackEvaluationDto$Row">
+        SELECT f.id, f.task_id, t.task_no, t.part_no, t.part_name, t.category,
+               f.seq_no, f.process_name, f.completed_quantity,
+               f.predicted_run_minutes_per_piece, f.predicted_run_total_minutes,
+               f.actual_run_total_minutes, f.run_error_rate,
+               f.predicted_setup_minutes, f.actual_setup_minutes, f.setup_error_rate,
+               f.occurred_at, f.operator_id, f.remark
+        FROM biz_est_time_feedback f
+        INNER JOIN biz_est_quote_task t ON t.id = f.task_id
+        <include refid="evaluationWhere" />
+        ORDER BY f.occurred_at DESC, f.created_at DESC, f.id
+    </select>
+
+    <select id="selectEvaluationSummary"
+            resultType="cc.oofo.biz.estimation.dto.TimeFeedbackEvaluationDto$Summary">
+        SELECT COUNT(DISTINCT f.task_id) AS task_count,
+               COUNT(*) AS feedback_count,
+               COALESCE(SUM(f.completed_quantity), 0) AS completed_quantity,
+               COALESCE(SUM(CASE WHEN f.predicted_run_total_minutes &gt; 0 THEN 1 ELSE 0 END), 0)
+                   AS run_evaluable_count,
+               COALESCE(SUM(CASE WHEN f.predicted_setup_minutes &gt; 0 THEN 1 ELSE 0 END), 0)
+                   AS setup_evaluable_count,
+               COALESCE(SUM(f.predicted_run_total_minutes), 0) AS predicted_run_total_minutes,
+               COALESCE(SUM(f.actual_run_total_minutes), 0) AS actual_run_total_minutes,
+               AVG(CASE WHEN f.predicted_run_total_minutes &gt; 0 THEN f.run_error_rate END)
+                   AS run_bias_rate,
+               AVG(CASE WHEN f.predicted_run_total_minutes &gt; 0 THEN ABS(f.run_error_rate) END)
+                   AS run_mape,
+               COALESCE(SUM(f.predicted_setup_minutes), 0) AS predicted_setup_minutes,
+               COALESCE(SUM(f.actual_setup_minutes), 0) AS actual_setup_minutes,
+               AVG(CASE WHEN f.predicted_setup_minutes &gt; 0 THEN f.setup_error_rate END)
+                   AS setup_bias_rate,
+               AVG(CASE WHEN f.predicted_setup_minutes &gt; 0 THEN ABS(f.setup_error_rate) END)
+                   AS setup_mape
+        FROM biz_est_time_feedback f
+        INNER JOIN biz_est_quote_task t ON t.id = f.task_id
+        <include refid="evaluationWhere" />
+    </select>
+</mapper>

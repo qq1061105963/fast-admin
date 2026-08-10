@@ -21,6 +21,7 @@
         <module>fast-framework</module>
         <module>fast-system</module>
         <module>fast-biz-simple</module>
+        <module>fast-biz-estimation</module>
         <module>fast-ai</module>
         <module>fast-flow</module>
         <module>fast-application</module>
@@ -49,10 +50,16 @@
         <springdoc.version>3.0.3</springdoc.version>
         <spring.ai.version>2.0.0</spring.ai.version>
         <flowable.version>8.0.0</flowable.version>
+        <pdfbox.version>3.0.5</pdfbox.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
@@ -210,6 +217,11 @@
             <dependency>
                 <groupId>cc.oofo</groupId>
                 <artifactId>fast-biz-simple</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cc.oofo</groupId>
+                <artifactId>fast-biz-estimation</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

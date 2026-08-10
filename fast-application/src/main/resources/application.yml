@@ -1,10 +1,23 @@
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
 demo:
   enabled: ${DEMO_MODE_ENABLED:false}
+estimation:
+  ocr:
+    # 默认不出网。启用前必须在应用主机安装 Tesseract 及 chi_sim、eng 语言包。
+    enabled: ${ESTIMATION_OCR_ENABLED:false}
+    executable: ${ESTIMATION_OCR_EXECUTABLE:tesseract}
+    languages: ${ESTIMATION_OCR_LANGUAGES:chi_sim,eng}
+    page-segmentation-mode: ${ESTIMATION_OCR_PSM:11}
+    timeout: ${ESTIMATION_OCR_TIMEOUT:30s}
+    max-output-bytes: ${ESTIMATION_OCR_MAX_OUTPUT_BYTES:262144}
+    max-image-bytes: ${ESTIMATION_OCR_MAX_IMAGE_BYTES:12582912}
 spring:
   application:
-    name: fast-application
+    name: machining-time-estimation
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   profiles:
     include:
       - logging
@@ -16,3 +29,13 @@ spring:
       - quartz
       - ai
       - flow
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

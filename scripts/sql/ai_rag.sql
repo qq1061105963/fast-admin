@@ -1,5 +1,6 @@
 SET NAMES utf8mb4;
-USE `fast_admin`;
+
+-- Target database must be selected by the caller.
 
 CREATE TABLE IF NOT EXISTS `ai_knowledge_base` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS `ai_knowledge_base` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_ai_kb_name` (`name`,`is_deleted`),
   KEY `idx_ai_kb_enabled` (`enabled`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI 知识库';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 知识库';
 
 SET @has_ai_kb_chunk_delimiter := (
   SELECT COUNT(*)
@@ -62,7 +63,7 @@ CREATE TABLE IF NOT EXISTS `ai_knowledge_document` (
   PRIMARY KEY (`id`),
   KEY `idx_ai_doc_kb` (`knowledge_base_id`),
   KEY `idx_ai_doc_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI 知识库文档';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 知识库文档';
 
 CREATE TABLE IF NOT EXISTS `ai_knowledge_chunk` (
   `id` varchar(32) NOT NULL COMMENT '主键',
@@ -83,7 +84,7 @@ CREATE TABLE IF NOT EXISTS `ai_knowledge_chunk` (
   UNIQUE KEY `uk_ai_chunk_point` (`point_id`,`is_deleted`),
   KEY `idx_ai_chunk_kb` (`knowledge_base_id`),
   KEY `idx_ai_chunk_doc` (`document_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI 知识库切片';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 知识库切片';
 
 INSERT IGNORE INTO `sys_menu` (`id`, `pid`, `name`, `code`, `type`, `status`, `path`, `active_path`, `component`, `icon`, `meta_active_icon`, `meta_title`, `meta_order`, `meta_affix_tab`, `meta_keep_alive`, `meta_hide_in_menu`, `meta_hide_children_in_menu`, `meta_hide_in_breadcrumb`, `meta_hide_in_tab`, `meta_badge`, `meta_badge_type`, `meta_badge_variants`, `meta_iframe_src`, `meta_link`, `remark`, `created_by`, `created_at`, `updated_by`, `updated_at`, `created_id`, `updated_id`, `is_deleted`) VALUES
 ('ai_rag','ai_ops','AiRag','ai:rag:list',1,1,'/ai/rag',NULL,'ai/rag/list','lucide:database-zap',NULL,'知识库',60,0,0,0,0,0,0,NULL,NULL,NULL,NULL,NULL,'AI 知识库管理','system',NOW(),'system',NOW(),NULL,NULL,0),

@@ -27,4 +27,12 @@ public interface SysUserApi {
      */
     List<String> getUserPermissionCodes(String userId);
 
+    /**
+     * 获取用户角色编码列表
+     *
+     * @param userId 用户ID
+     * @return 角色编码列表
+     */
+    List<String> getUserRoleCodes(String userId);
+
 }

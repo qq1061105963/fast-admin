@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cc.oofo.biz.estimation.mapper.HistoryPartMapper">
+
+    <insert id="batchUpsert">
+        INSERT INTO biz_est_history_part (
+            id, part_no, drawing_revision, part_name, category, material_code, dimensions,
+            drawing_file_id, source_no, source_file_id, source_task_id, historical_price, enabled,
+            created_by, created_id, created_at, updated_by, updated_id, updated_at, is_deleted
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.id}, #{item.partNo}, #{item.drawingRevision}, #{item.partName},
+                #{item.category}, #{item.materialCode}, #{item.dimensions}, #{item.drawingFileId},
+                #{item.sourceNo}, #{item.sourceFileId}, #{item.sourceTaskId}, #{item.historicalPrice},
+                #{item.enabled}, #{item.createdBy}, #{item.createdId}, #{item.createdAt},
+                #{item.updatedBy}, #{item.updatedId}, #{item.updatedAt}, #{item.isDeleted}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            part_no = VALUES(part_no),
+            drawing_revision = VALUES(drawing_revision),
+            part_name = VALUES(part_name),
+            category = VALUES(category),
+            material_code = VALUES(material_code),
+            dimensions = VALUES(dimensions),
+            source_no = VALUES(source_no),
+            source_file_id = VALUES(source_file_id),
+            historical_price = VALUES(historical_price),
+            enabled = VALUES(enabled),
+            updated_by = VALUES(updated_by),
+            updated_id = VALUES(updated_id),
+            updated_at = VALUES(updated_at),
+            is_deleted = 0
+    </insert>
+
+</mapper>

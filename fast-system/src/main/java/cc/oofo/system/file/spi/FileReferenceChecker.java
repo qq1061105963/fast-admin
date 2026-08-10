@@ -2,6 +2,8 @@ package cc.oofo.system.file.spi;
 
 import java.util.Optional;
 
+import cc.oofo.system.file.entity.SysFile;
+
 /**
  * 文件引用检查扩展点。
  *
@@ -22,4 +24,12 @@ public interface FileReferenceChecker {
      * @return 被引用时返回禁止删除的原因；未被引用返回 {@link Optional#empty()}
      */
     Optional<String> checkReference(String fileId);
+
+    /**
+     * 使用已读取的文件记录检查引用。实现方可按业务类型和业务 ID 增加保护，
+     * 默认仍兼容仅按文件 ID 检查的既有实现。
+     */
+    default Optional<String> checkReference(SysFile file) {
+        return checkReference(file.getId());
+    }
 }

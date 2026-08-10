@@ -1,6 +1,5 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn, VxeTableGridOptions } from '#/adapter/vxe-table';
-
 import type { SystemFileApi } from '#/api/system/file';
 
 export const STORAGE_TYPE_OPTIONS = [
@@ -14,11 +13,10 @@ export const STORAGE_TYPE_OPTIONS = [
 const STORAGE_TYPE_TAGS = STORAGE_TYPE_OPTIONS.map((o) => ({ ...o }));
 
 export function formatSize(size?: number): string {
-  if (size == null) return '-';
+  if (size === undefined) return '-';
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  if (size < 1024 * 1024 * 1024)
-    return `${(size / 1024 / 1024).toFixed(1)} MB`;
+  if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
   return `${(size / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
@@ -39,7 +37,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
   ];
 }
 
-export function useColumns<T = SystemFileApi.FileRecord>(
+export function useColumns<T = SystemFileApi.FileListItem>(
   onActionClick: OnActionClickFn<T>,
 ): VxeTableGridOptions['columns'] {
   return [
@@ -59,7 +57,6 @@ export function useColumns<T = SystemFileApi.FileRecord>(
       width: 110,
     },
     { field: 'bizType', title: '业务类型', width: 120 },
-    { field: 'bizId', title: '业务ID', width: 140 },
     { field: 'createdAt', title: '上传时间', width: 180 },
     {
       align: 'center',
@@ -67,7 +64,6 @@ export function useColumns<T = SystemFileApi.FileRecord>(
         attrs: { onClick: onActionClick },
         name: 'CellOperation',
         options: [
-          { code: 'preview', text: '预览' },
           { code: 'download', text: '下载', authCode: 'system:file:download' },
           { code: 'delete', authCode: 'system:file:delete' },
         ],
